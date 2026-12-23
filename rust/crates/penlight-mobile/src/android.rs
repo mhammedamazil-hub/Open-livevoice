@@ -23,9 +23,8 @@ pub fn start(app: &AndroidApp) {
     // the process makes the next start a clean one.
     std::thread::spawn(|| loop {
         std::thread::sleep(Duration::from_millis(300));
-        if yes(|env, activity| {
-            env.call_method(activity, jni_str!("isDestroyed"), jni_sig!("()Z"), &[])?.z()
-        }) {
+        if yes(|env, activity| env.call_method(activity, jni_str!("isDestroyed"), jni_sig!("()Z"), &[])?.z())
+        {
             std::process::exit(0);
         }
     });
@@ -220,12 +219,7 @@ fn covered(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<[i3
     let view =
         env.call_method(&window, jni_str!("getDecorView"), jni_sig!("()Landroid/view/View;"), &[])?.l()?;
     let insets = env
-        .call_method(
-            &view,
-            jni_str!("getRootWindowInsets"),
-            jni_sig!("()Landroid/view/WindowInsets;"),
-            &[],
-        )?
+        .call_method(&view, jni_str!("getRootWindowInsets"), jni_sig!("()Landroid/view/WindowInsets;"), &[])?
         .l()?;
     if insets.is_null() {
         return Ok([0; 4]);
@@ -256,12 +250,7 @@ fn covered(env: &mut Env<'_>, activity: &JObject<'_>) -> jni::errors::Result<[i3
         )?
         .l()?;
     let mut side = |name| env.get_field(&sides, name, jni_sig!("I"))?.i();
-    Ok([
-        side(jni_str!("left"))?,
-        side(jni_str!("top"))?,
-        side(jni_str!("right"))?,
-        side(jni_str!("bottom"))?,
-    ])
+    Ok([side(jni_str!("left"))?, side(jni_str!("top"))?, side(jni_str!("right"))?, side(jni_str!("bottom"))?])
 }
 
 /// How far the screen is turned from the way the phone was built, in degrees.

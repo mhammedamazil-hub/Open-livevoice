@@ -12,9 +12,11 @@ use objc2::{define_class, msg_send, AnyThread, DefinedClass};
 use objc2_av_foundation::{
     AVCaptureConnection, AVCaptureDevice, AVCaptureDeviceInput, AVCaptureDevicePosition,
     AVCaptureDeviceTypeBuiltInWideAngleCamera, AVCaptureOutput, AVCaptureSession,
-    AVCaptureSessionPreset1280x720, AVCaptureVideoDataOutput,
-    AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureVideoOrientation, AVMediaTypeVideo,
+    AVCaptureSessionPreset1280x720, AVCaptureVideoDataOutput, AVCaptureVideoDataOutputSampleBufferDelegate,
+    AVMediaTypeVideo,
 };
+#[allow(deprecated)] // the replacement needs iOS 17
+use objc2_av_foundation::AVCaptureVideoOrientation;
 use objc2_core_media::CMSampleBuffer;
 use objc2_core_video::{
     kCVPixelBufferPixelFormatTypeKey, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, CVPixelBuffer,
@@ -104,7 +106,7 @@ impl Phone {
             return;
         }
         // SAFETY: the session belongs to this thread.
-        #[allow(deprecated)] // the replacement needs iOS 17
+        #[allow(deprecated)] // as above
         unsafe {
             let Some(video) = AVMediaTypeVideo else { return };
             let Some(line) = self.output.connectionWithMediaType(video) else { return };

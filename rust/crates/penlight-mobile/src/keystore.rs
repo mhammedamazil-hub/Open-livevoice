@@ -186,5 +186,7 @@ fn key<'l>(env: &mut Env<'l>, make: bool) -> jni::errors::Result<Option<JObject<
         jni_sig!("(Ljava/security/spec/AlgorithmParameterSpec;)V"),
         &[JValue::Object(&plan)],
     )?;
-    env.call_method(&maker, jni_str!("generateKey"), jni_sig!("()Ljavax/crypto/SecretKey;"), &[])?.l().map(Some)
+    env.call_method(&maker, jni_str!("generateKey"), jni_sig!("()Ljavax/crypto/SecretKey;"), &[])?
+        .l()
+        .map(Some)
 }

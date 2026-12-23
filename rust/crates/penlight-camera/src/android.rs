@@ -88,9 +88,9 @@ fn lens(m: &Manager, id: CString) -> Option<Lens> {
         if ffi::ACameraManager_getCameraCharacteristics(m.0, id.as_ptr(), &mut facts).0 != 0 {
             return None;
         }
-        let entry = |tag: ffi::acamera_metadata_tag| {
+        let entry = |what: ffi::acamera_metadata_tag| {
             let mut e = std::mem::zeroed::<ffi::ACameraMetadata_const_entry>();
-            let got = ffi::ACameraMetadata_getConstEntry(facts, tag.0, &mut e).0 == 0 && e.count > 0;
+            let got = ffi::ACameraMetadata_getConstEntry(facts, what.0, &mut e).0 == 0 && e.count > 0;
             got.then_some(e)
         };
         let bytes = |t| entry(t).map(|e| std::slice::from_raw_parts(e.data.u8_, e.count as usize));
@@ -187,10 +187,7 @@ impl Stream {
                 onDisconnected: Some(on_disconnected),
                 onError: Some(on_error),
             };
-            ok(
-                ffi::ACameraManager_openCamera(m.0, lens.id.as_ptr(), &mut callbacks, &mut s.device),
-                "open",
-            )?;
+            ok(ffi::ACameraManager_openCamera(m.0, lens.id.as_ptr(), &mut callbacks, &mut s.device), "open")?;
             ok(ffi::ACaptureSessionOutputContainer_create(&mut s.outputs), "outputs")?;
             ok(ffi::ACaptureSessionOutput_create(window, &mut s.output), "output")?;
             ok(ffi::ACaptureSessionOutputContainer_add(s.outputs, s.output), "add output")?;
@@ -285,7 +282,8 @@ impl Drop for Stream {
                 ffi::ACaptureSessionOutput_free(self.output);
             }
             if !self.reader.is_null() {
-                let mut nobody = ffi::AImageReader_ImageListener { context: null_mut(), onImageAvailable: None };
+                let mut nobody =
+                    ffi::AImageReader_ImageListener { context: null_mut(), onImageAvailable: None };
                 ffi::AImageReader_setImageListener(self.reader, &mut nobody);
                 ffi::AImageReader_delete(self.reader);
             }
@@ -311,11 +309,8 @@ impl Source for Phone {
             none => none.insert(Stream::open(&self.manager, &self.lens)?),
         };
         let screen = penlight_mobile::screen_turn();
-        let turn = if self.lens.selfie {
-            self.lens.mounted + screen
-        } else {
-            self.lens.mounted + 360 - screen
-        };
+        let turn =
+            if self.lens.selfie { self.lens.mounted + screen } else { self.lens.mounted + 360 - screen };
         stream.picture(self.lens.size, turn)
     }
 

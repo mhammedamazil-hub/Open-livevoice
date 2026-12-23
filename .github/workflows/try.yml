@@ -27,7 +27,7 @@ jobs:
         run: |
           cp Cargo.lock /tmp/old
           ../.github/report.sh cargo metadata --format-version 1 > /tmp/meta || { tail -30 /tmp/meta; exit 1; }
-          diff -u /tmp/old Cargo.lock | xz -9 | base64 -w0 > /tmp/lock
+          { diff -u /tmp/old Cargo.lock || true; } | xz -9 | base64 -w0 > /tmp/lock
           split -b 3500 /tmp/lock /tmp/lock. && for f in /tmp/lock.*; do echo "::notice title=lock $f::$(cat $f)"; done
   apple:
     strategy:
