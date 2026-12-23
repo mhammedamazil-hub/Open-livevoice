@@ -1,0 +1,40 @@
+# Rust build output
+target/
+**/*.rs.bk
+
+# Browser build output
+/rust/web/dist/
+
+# Packages. They belong on the Releases page, not in the repository.
+*.apk
+*.aab
+*.apks
+*.ipa
+*.exe
+*.msi
+*.deb
+*.rpm
+*.AppImage
+*.dmg
+*.app/
+/dist/
+
+# Secrets: API keys and signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# System and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Archives
+*.zip
+*.tar.gz

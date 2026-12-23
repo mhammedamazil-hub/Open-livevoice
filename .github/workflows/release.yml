@@ -1,0 +1,233 @@
+name: Release
+
+# Pushing a tag such as v0.0.1 builds the files for every system and publishes them as a release.
+# Started by hand, it builds the same files for a test and publishes nothing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  NDK: 27.2.12479018
+
+defaults:
+  run:
+    working-directory: rust
+    shell: bash
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but rust/Cargo.toml says $version"
+            exit 1
+          fi
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest image there is, so that the program also starts on older systems.
+          - { os: ubuntu-22.04, arch: x86_64 }
+          - { os: ubuntu-22.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l-dev \
+            libgl1-mesa-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
+      - run: ../.github/report.sh cargo build --release --locked -p penlight-ui --bin penlight
+      - name: Pack
+        run: |
+          name=penlight-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}
+          mkdir -p "target/packages/$name"
+          cp target/release/penlight README.md crates/penlight-ui/assets/icon.svg "target/packages/$name/"
+          cp crates/penlight-ui/assets/FONT-LICENSE.txt "target/packages/$name/"
+          tar czf "target/packages/$name.tar.gz" -C target/packages "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: rust/target/packages/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x86_64 }
+          - { os: windows-11-arm, arch: aarch64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Build
+        # The C runtime goes into the program, so that nobody has to install it.
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: ../.github/report.sh cargo build --release --locked -p penlight-ui --bin penlight
+      - name: Pack
+        run: |
+          name=penlight-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}
+          mkdir -p "target/packages/$name"
+          cp target/release/penlight.exe README.md crates/penlight-ui/assets/FONT-LICENSE.txt "target/packages/$name/"
+          cd target/packages && 7z a -bso0 "$name.zip" "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          path: rust/target/packages/*.zip
+          if-no-files-found: error
+
+  apple:
+    name: ${{ matrix.name }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS (universal), system: macos }
+          - { name: iOS (iPhone and iPad), system: ios }
+          - { name: iOS simulator, system: ios-simulator }
+    # GitHub has too few Macs with Apple silicon, and gives up on jobs that wait too long for one.
+    # An Intel Mac builds the same files.
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: ../.github/report.sh packaging/apple.sh ${{ matrix.system }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: |
+            rust/target/packages/*.zip
+            rust/target/packages/*.ipa
+          if-no-files-found: error
+
+  android:
+    name: Android
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Android tools
+        run: |
+          ../.github/report.sh "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-35" "build-tools;35.0.0" < <(yes)
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+          ../.github/report.sh cargo install cargo-apk --version 0.10.0 --locked
+      # With these two secrets in the repository, every release has the same signature and can be
+      # installed over the one before. Without them, each build has a signature of its own.
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] || exit 0
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/release.keystore"
+          echo "CARGO_APK_RELEASE_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+      - run: ../.github/report.sh packaging/android.sh
+      - name: Check the signature and the alignment
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose target/packages/*.apk
+          "$tools/aapt" dump badging target/packages/*.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|uses-permission)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: rust/target/packages/*.apk
+          if-no-files-found: error
+
+  web:
+    name: WebAssembly
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Tools
+        run: |
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | tail -1 | cut -d'"' -f2)
+          name="wasm-bindgen-$version-x86_64-unknown-linux-musl"
+          curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version/$name.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          sudo mv "$RUNNER_TEMP/$name/wasm-bindgen" /usr/local/bin/
+          npm install --global binaryen
+      - run: ../.github/report.sh web/build.sh
+      - name: Pack
+        run: |
+          name=penlight-${{ needs.version.outputs.version }}-web-wasm
+          mkdir -p target/packages && cp -r web/dist "target/packages/$name"
+          cp crates/penlight-ui/assets/FONT-LICENSE.txt "target/packages/$name/"
+          cd target/packages && zip -qr "$name.zip" "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: rust/target/packages/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: [version, linux, windows, apple, android, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Release notes and checksums
+        run: |
+          version=${{ needs.version.outputs.version }}
+          sed "s/@VERSION@/$version/g" .github/release-notes.md > notes.md
+          # The part of the changelog that belongs to this version.
+          awk -v v="$version" '/^## /{ on = index($0, "[" v "]") > 0; next } /^\[/{ next } on' CHANGELOG.md >> notes.md
+          (cd files && sha256sum * | tee ../SHA256SUMS.txt) && mv SHA256SUMS.txt files/
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md files/*

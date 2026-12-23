@@ -1,0 +1,12 @@
+[package]
+name = "penlight-vision"
+description = "Keeps drawn marks attached to real objects while the camera moves"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+penlight-core.workspace = true
