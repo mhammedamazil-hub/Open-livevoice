@@ -5,8 +5,10 @@ and can draw on the live picture, right on top of the real object.
 
 ![The first screen](docs/first-screen.jpg)
 
-Everything is written in Rust. The same code runs in a window on Windows, macOS and Linux, and in
-any modern browser, including the ones on phones.
+Everything is written in Rust. The same code runs in a window on Windows, macOS and Linux, as an app on
+Android, iPhone and iPad, and in any modern browser.
+
+This is the application's own readme. [The one of the whole repository](../README.md) says how to install it.
 
 ## Start
 
@@ -25,7 +27,7 @@ sudo apt install pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l
   libx11-dev libxcursor-dev libxrandr-dev libxi-dev
 ```
 
-For the browser version, see `web/build.sh`, or let GitHub build and host it (below).
+For the browser version, see `web/build.sh`. For Android, iPhone, iPad and Mac packages, see `packaging/`.
 
 ## Using it
 
@@ -52,7 +54,8 @@ Two switches in Settings are off until you turn them on:
 
 ## Your key
 
-* Windows, macOS, Linux: kept in the system's keychain. If there is none, it is forgotten when you quit.
+* Windows, macOS, Linux, iPhone, iPad: kept in the system's keychain. If there is none, it is forgotten when you quit.
+* Android: kept in the app's private folder, encrypted with a key that stays in Android's keystore.
 * Browser: forgotten when you close the tab, unless you turn on "Remember key". Then it is in that
   browser's local storage, which other scripts on the same site could read.
 * It is sent to Google and nowhere else, and never written to a log or to the settings file.
@@ -64,14 +67,10 @@ On the free tier, Google may use what you send to improve its products.
 
 ## Building with GitHub Actions
 
-Copy this folder to the root of a repository and push. Then, under *Actions*:
-
 | Workflow | What you get |
 |---|---|
-| `ci.yml` | Formatting, lints and tests on every push, for Linux, Windows, macOS and the browser |
-| `web.yml` | The browser version on GitHub Pages. In *Settings → Pages* choose *GitHub Actions* as the source once. **This is the version for phones.** |
-| `desktop.yml` | Plain programs for Windows, macOS and Linux as downloads. Also runs for tags like `v1.0`. |
-| `android.yml` | An experimental APK, without camera. Read [docs/PLATFORMS.md](docs/PLATFORMS.md) first. |
+| `ci.yml` | Formatting and lints for every system, and tests on Linux, Windows and macOS, for every pull request |
+| `release.yml` | Packages for every system. For a tag like `v0.0.1` it also publishes them as a release. |
 
 ## Where things are
 
@@ -83,10 +82,12 @@ crates/
   penlight-gemini    the live session, its drawing tools, the second model
   penlight-audio     microphone, speaker, resampling, voice detection
   penlight-camera    pictures for the screen, the tracker and the AI
+  penlight-mobile    what phones need: permissions, clipboard, key storage, screen edges
   penlight-platform  keychain and settings
   penlight-app       the engine that joins all of this
   penlight-ui        the screen, the logo, the ink
 web/                 browser build
+packaging/           Android, iPhone, iPad and Mac packages
 docs/                how it works, what is tested, what is missing
 ```
 

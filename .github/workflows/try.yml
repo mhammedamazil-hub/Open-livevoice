@@ -22,14 +22,23 @@ jobs:
           [ ! -s /tmp/fmt.txt ] || ../.github/shot.sh fmt /tmp/fmt.txt
           cargo metadata --format-version 1 --locked > /dev/null || echo "::error::lock file is out of date"
   ios-run:
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - run: ../.github/report.sh packaging/apple.sh ios-simulator
+      - name: Build
+        run: |
+          # one processor and no optimisation across crates, to be quick
+          [ "$(uname -m)" = arm64 ] && sed -i '' 's/(aarch64-apple-ios-sim x86_64-apple-ios)/(aarch64-apple-ios-sim)/' packaging/apple.sh || sed -i '' 's/(aarch64-apple-ios-sim x86_64-apple-ios)/(x86_64-apple-ios)/' packaging/apple.sh
+          export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=1
+          ../.github/report.sh packaging/apple.sh ios-simulator
       - name: Start
         run: |
           brew install webp xcodegen > /dev/null 2>&1
@@ -38,15 +47,15 @@ jobs:
           echo "ID=$id" >> "$GITHUB_ENV"
           xcrun simctl boot $id; xcrun simctl bootstatus $id -b
           xcrun simctl install $id target/packages/ios-simulator/Penlight.app
-          xcrun simctl launch --stdout=/tmp/out.txt --stderr=/tmp/err.txt $id app.penlight
-          sleep 20
+          (SIMCTL_CHILD_RUST_LOG=debug SIMCTL_CHILD_RUST_BACKTRACE=1 xcrun simctl launch --console-pty $id app.penlight > /tmp/out.txt 2>&1; echo "console closed, $?" >> /tmp/out.txt) &
+          sleep 25
           xcrun simctl io $id screenshot /tmp/a.png
           ../.github/shot.sh start /tmp/a.png 25 240
       - name: Walk
         run: |
           cd ../.github/walk && xcodegen
           xcodebuild test -project Walk.xcodeproj -scheme Walk -destination "id=$ID" > /tmp/walk.log 2>&1 || echo "::warning title=walk::failed"
-          grep -E "ALERT|FRAME|KEYBOARD|error:|Test Case|FAILED|SUCCEEDED" /tmp/walk.log | tail -30 > /tmp/walk.txt
+          grep -E "METAL|ALERT|FRAME|KEYBOARD|error:|Test Case|FAILED|SUCCEEDED" /tmp/walk.log | tail -30 > /tmp/walk.txt
           ../shot.sh walk /tmp/walk.txt
           for n in field typed; do [ -f /tmp/ui-$n.png ] && ../shot.sh $n /tmp/ui-$n.png 20 220; done || true
       - name: Pictures 1
@@ -58,60 +67,8 @@ jobs:
       - name: Log
         if: always()
         run: |
-          cat /tmp/out.txt /tmp/err.txt | tail -60 > /tmp/log.txt || true
+          grep -vE "TRACE" /tmp/out.txt | tail -70 > /tmp/log.txt || true
+          xcrun simctl spawn $ID log show --last 6m --style compact --predicate 'process == "penlight"' | grep -iE "error|fault|metal|exit|terminat|exception" | cut -c1-300 | tail -30 >> /tmp/log.txt || true
           ls ~/Library/Logs/DiagnosticReports | grep -i penlight >> /tmp/log.txt || true
           tail -5 /tmp/walk.log >> /tmp/log.txt || true
           ../.github/shot.sh log /tmp/log.txt
-  mac-run:
-    runs-on: macos-26-intel
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-      - run: ../.github/report.sh packaging/apple.sh macos
-      - name: Start
-        run: |
-          brew install webp > /dev/null 2>&1
-          lipo -info target/packages/macos/Penlight.app/Contents/MacOS/penlight | sed 's/^/::warning title=lipo::/'
-          (target/packages/macos/Penlight.app/Contents/MacOS/penlight > /tmp/log.txt 2>&1; echo "exit $?" >> /tmp/log.txt) &
-          sleep 15; screencapture -x /tmp/a.png
-          pgrep -x penlight || echo "::warning title=mac::not running"
-          ../.github/shot.sh start /tmp/a.png 25 480
-          [ ! -s /tmp/log.txt ] || ../.github/shot.sh log /tmp/log.txt
-  linux-web-run:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-      - name: Tools
-        run: |
-          sudo apt-get update > /dev/null
-          sudo apt-get install -y webp xvfb imagemagick mesa-utils libgl1-mesa-dri libxkbcommon-x11-0 pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l-dev \
-            libgl1-mesa-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev > /dev/null
-          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | tail -1 | cut -d'"' -f2)
-          name="wasm-bindgen-$version-x86_64-unknown-linux-musl"
-          curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version/$name.tar.gz" | tar xz -C "$RUNNER_TEMP"
-          sudo mv "$RUNNER_TEMP/$name/wasm-bindgen" /usr/local/bin/
-          npm install --global binaryen > /dev/null
-      - run: ../.github/report.sh cargo build --release --locked -p penlight-ui --bin penlight
-      - run: ../.github/report.sh web/build.sh
-      - name: Linux
-        run: |
-          Xvfb :9 -screen 0 1280x800x24 > /dev/null 2>&1 &
-          sleep 2; export DISPLAY=:9 LIBGL_ALWAYS_SOFTWARE=1
-          (GEMINI_API_KEY= target/release/penlight > /tmp/log.txt 2>&1; echo "exit $?" >> /tmp/log.txt) &
-          sleep 10; import -window root /tmp/a.png; ../.github/shot.sh linux /tmp/a.png 25 480
-          [ ! -s /tmp/log.txt ] || ../.github/shot.sh log /tmp/log.txt
-      - name: Web
-        run: |
-          python3 -m http.server -d web/dist 8123 > /dev/null 2>&1 &
-          sleep 1
-          timeout 90 google-chrome --headless=new --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1000,700 --virtual-time-budget=20000 --screenshot=/tmp/w.png http://localhost:8123/ > /tmp/chrome.txt 2>&1 || true
-          ls -l /tmp/w.png && ../.github/shot.sh web /tmp/w.png 25 480

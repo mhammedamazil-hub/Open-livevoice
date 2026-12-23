@@ -1,4 +1,5 @@
 import XCTest
+import Metal
 final class Walk: XCTestCase {
   let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   func shot(_ n: String) {
@@ -14,6 +15,7 @@ final class Walk: XCTestCase {
   }
   func testWalk() {
     continueAfterFailure = true
+    print("METAL", MTLCreateSystemDefaultDevice()?.name ?? "none")
     let app = XCUIApplication(bundleIdentifier: "app.penlight")
     app.launch(); sleep(8); shot("start")
     let h = app.frame.height, w = app.frame.width

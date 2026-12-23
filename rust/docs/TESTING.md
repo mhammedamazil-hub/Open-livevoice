@@ -1,6 +1,7 @@
 # What was tested, and what was not
 
-23 December 2026, Linux, Rust 1.100. No API key, webcam, sound card or phone was available.
+23 December 2026, on Linux and on GitHub's machines for Windows, macOS, Android and iOS. No API key, webcam,
+sound card or phone was available.
 
 ## Not tested: a conversation with the real Gemini
 
@@ -8,7 +9,15 @@ This is the big one. Without a key, nobody has yet heard Gemini answer through t
 precisely it points when it draws. Everything around it is tested, up to and including Google's server
 refusing a made-up key. If marks land beside the thing, turn on the second model: exact positions are its job.
 
-## Automatic: `cargo test --workspace`, 82 tests
+## Not tested: a real phone
+
+The phone apps have run in Android's emulator and in Apple's iPhone simulator, not on a phone. The emulator has an
+artificial camera, the simulator has none. So these are open: real cameras and their speed, the camera on iOS
+altogether, the microphone and the speaker, echo, Bluetooth headsets, phone calls in between, and battery use.
+
+## Automatic: `cargo test --workspace`, 86 tests
+
+GitHub runs them on Linux, Windows and macOS for every pull request.
 
 | Part | What is checked |
 |---|---|
@@ -17,11 +26,11 @@ refusing a made-up key. If marks land beside the thing, turn on the second model
 | Session | Resuming after a drop, moving on when the server asks, refused handles, giving up, wrong keys |
 | Messages | Everything sent and received, including untidy positions from the model |
 | Sound | Resampling, voice detection, not interrupting itself, instant silence |
-| Camera | Webcam formats, one upload a second, nothing sent before the start, unplugging, letting go of the device |
+| Camera | Webcam formats, a phone's picture turned upright, one upload a second, nothing sent before the start, unplugging, a camera the system has taken for a while, letting go of the device |
 | Storage | The key never reaches the settings file, damaged files |
 | Drawing | Rings, arrows and turn directions, mirrored pictures, the logo fits its box |
 
-`cargo fmt` and `cargo clippy -D warnings` are clean for Linux, Windows, Android and the browser.
+`cargo fmt` is clean, and so is `cargo clippy -D warnings` for Linux, Android, iOS and the browser.
 
 ## By hand
 
@@ -34,10 +43,15 @@ refusing a made-up key. If marks land beside the thing, turn on the second model
 * **Desktop version on Linux** with the same footage, wide and phone-sized windows.
 * **First screen** at 360×640, 390×844, 820×1100, 1000×620, 1280×800 and 1920×1080.
 
+* **Android 15 emulator**, with a made-up key, from the first start: typing the key with the keyboard open, both questions
+  for permission, the picture of the back camera the right way up, Google refusing the key, a second start with
+  the key from the encrypted store, the screen turned sideways, the back gesture, and the app still running after it.
+* @IOS@
+* **macOS 26 and Linux**: the packaged programs start and show the first screen.
+
 ## Compiled only
 
-Webcam and sound card access on every desktop system, the keychain, the whole of Windows and Android.
-macOS was not even compiled.
+Webcam and sound card access on every desktop system, the keychain, and the window on Windows. The tests do run there.
 
 ## Try it yourself without a key
 

@@ -42,7 +42,8 @@ eframe = { version = "0.38", default-features = false, features = ["accesskit", 
 
 [target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread"] }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+# With `tracing-log`, so that errors of the window and graphics libraries show up as well.
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "tracing-log"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.15"

@@ -16,8 +16,8 @@ use objc2_ui_kit::{
     UIScreen, UIWindow,
 };
 use penlight_core::Device;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Once};
 use std::time::Duration;
 
