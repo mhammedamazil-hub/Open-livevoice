@@ -37,7 +37,8 @@ This is a first release. Please read this before you rely on it.
 
 - **A conversation with the real Gemini has not been tested yet**, because no API key was available. What was
   tested is everything around it: the complete app against a stand-in, and Google's server refusing a made-up key.
-- **The phone apps have not run on a real phone.** [What was tested, and how](rust/docs/TESTING.md) has the details.
+- **The phone apps have not run on a real phone**, only in Android's emulator and Apple's iPhone simulator. Real cameras,
+  microphones and speakers are still to be tried. [What was tested, and how](rust/docs/TESTING.md) has the details.
 - Nothing is signed by an identified developer, so systems will warn you. See [Install](#install).
 
 ## Compatibility

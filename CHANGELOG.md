@@ -32,7 +32,7 @@ The first public release.
 ### Known limits
 
 - No conversation with the real Gemini has been tested, because no API key was available.
-- The phone apps have not been tried on a real phone.
+- The phone apps have run in the Android emulator and the iPhone simulator, not on a real phone.
 - No package is signed by an identified developer. The iOS app has to be signed before it can be installed.
 - The desktop programs do not remove echo. Use headphones.
 

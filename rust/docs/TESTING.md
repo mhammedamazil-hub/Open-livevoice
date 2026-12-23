@@ -46,7 +46,9 @@ GitHub runs them on Linux, Windows and macOS for every pull request.
 * **Android 15 emulator**, with a made-up key, from the first start: typing the key with the keyboard open, both questions
   for permission, the picture of the back camera the right way up, Google refusing the key, a second start with
   the key from the encrypted store, the screen turned sideways, the back gesture, and the app still running after it.
-* @IOS@
+* **iOS 26 simulator (iPhone 17)**, with a made-up key: typing the key with the keyboard open, both questions for permission,
+  Google refusing the key, the screen turned sideways, and the app still running after it. The first try closed right at
+  the start: the app asked for more than the graphics chip offers, which would have hit iPhones up to the 7 as well.
 * **macOS 26 and Linux**: the packaged programs start and show the first screen.
 
 ## Compiled only

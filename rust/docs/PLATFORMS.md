@@ -8,9 +8,9 @@
 | **Browser, phone** | Uses the back camera and can switch to the front one. Checked at phone size, not on a real phone, and not in Safari. |
 | **Linux** | Runs. The test machine had no webcam or sound card, so those parts are compiled but not exercised. |
 | **Windows** | Builds, and all tests pass. The window itself has not been looked at. |
-| **macOS** | @MAC@ |
+| **macOS** | Runs on macOS 26, and all tests pass. The test machine had no webcam or microphone. |
 | **Android app** | Runs in the emulator: permissions, back camera, keyboard, stored key, turning the screen. Not tried on a real phone. |
-| **iPhone and iPad app** | @IOS@ |
+| **iPhone and iPad app** | Runs in the iPhone simulator: permissions, keyboard, turning the screen, the way to Gemini. The simulator has no camera. Not tried on a real iPhone. |
 
 The browser version needs https (or localhost), WebGL 2 and WebAssembly SIMD: Chrome, Edge and Firefox
 from the last few years, Safari 16.4 or later. On a phone, *Add to Home Screen* gives it an icon and the
