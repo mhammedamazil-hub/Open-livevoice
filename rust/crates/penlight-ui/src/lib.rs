@@ -27,9 +27,27 @@ pub fn run(options: penlight_app::Options) -> eframe::Result<()> {
             .with_icon(icon)
             .with_inner_size([1120.0, 720.0])
             .with_min_inner_size([320.0, 480.0]),
+        #[cfg(target_os = "ios")]
+        wgpu_options: metal(),
         ..Default::default()
     };
     eframe::run_native("Penlight", window, Box::new(|cc| Ok(Box::new(PenlightApp::new(cc, options)))))
+}
+
+/// Asks for no more than the graphics chip offers. The fixed wishes of the toolkit are too much for some
+/// iPhones and for the simulator, and then the app would close at the start.
+#[cfg(target_os = "ios")]
+fn metal() -> eframe::WgpuConfiguration {
+    let mut config = eframe::NativeOptions::default().wgpu_options;
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
+        let usual = setup.device_descriptor.clone();
+        setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+            let mut wish = usual(adapter);
+            wish.required_limits = wish.required_limits.or_worse_values_from(&adapter.limits());
+            wish
+        });
+    }
+    config
 }
 
 #[cfg(target_os = "android")]

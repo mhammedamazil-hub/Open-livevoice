@@ -79,6 +79,9 @@ be renewed every seven days. Without that, use the browser version.
 python3 -m http.server -d penlight-0.0.1-web-wasm 8000    # then open http://localhost:8000
 ```
 
+To put it on GitHub Pages, choose *GitHub Actions* as the source in the repository's *Settings → Pages*, then run the
+*Website* workflow on the *Actions* page.
+
 ## The Gemini API key
 
 1. Get a key at **<https://aistudio.google.com/app/apikey>**. There is a free tier.
@@ -187,7 +190,7 @@ To try the app without a key, there is a [test bench](rust/docs/TESTING.md#try-i
 ## Repository
 
 ```
-.github/workflows/     checks for every change, and the release build
+.github/workflows/     checks for every change, the release build, and the website
 rust/                  the whole application
   Cargo.toml           the workspace
   crates/

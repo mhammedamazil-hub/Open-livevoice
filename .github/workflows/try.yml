@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-26-intel]
+        os: [macos-26-intel, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -70,7 +70,7 @@ jobs:
       - name: Log
         if: always()
         run: |
-          grep -vE "TRACE" /tmp/out.txt | tail -70 > /tmp/log.txt || true
+          grep -E "WARN|ERROR|INFO|panick|console" /tmp/out.txt | cut -c1-400 | tail -40 > /tmp/log.txt || true
           xcrun simctl spawn $ID log show --last 6m --style compact --predicate 'process == "penlight"' | grep -iE "error|fault|metal|exit|terminat|exception" | cut -c1-300 | tail -30 >> /tmp/log.txt || true
           ls ~/Library/Logs/DiagnosticReports | grep -i penlight >> /tmp/log.txt || true
           tail -5 /tmp/walk.log >> /tmp/log.txt || true
