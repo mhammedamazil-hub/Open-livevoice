@@ -50,13 +50,14 @@ case "${1:-}" in
   ios | ios-simulator)
     export IPHONEOS_DEPLOYMENT_TARGET=15.0
     if [ "$1" = ios ]; then
-      target=aarch64-apple-ios platform=iPhoneOS app=$out/ios/Payload/Penlight.app
+      targets=(aarch64-apple-ios) platform=iPhoneOS app=$out/ios/Payload/Penlight.app
     else
-      target=aarch64-apple-ios-sim platform=iPhoneSimulator app=$out/ios-simulator/Penlight.app
+      # For Macs with Apple silicon and with Intel.
+      targets=(aarch64-apple-ios-sim x86_64-apple-ios) platform=iPhoneSimulator app=$out/ios-simulator/Penlight.app
     fi
-    build $target
+    for target in "${targets[@]}"; do build "$target"; done
     rm -rf "${out:?}/$1" && mkdir -p "$app"
-    cp target/$target/release/penlight "$app/"
+    lipo -create -output "$app/penlight" $(printf 'target/%s/release/penlight ' "${targets[@]}")
     plist packaging/ios/Info.plist "$app/Info.plist" $platform
     shrink 120 "$app/Icon60x60@2x.png"
     shrink 180 "$app/Icon60x60@3x.png"

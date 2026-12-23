@@ -346,6 +346,10 @@ impl PenlightApp {
             }
         }
 
+        // With the keyboard open there is no room for more.
+        if ui.ctx().viewport_rect().bottom() - safe.bottom() > 120.0 {
+            return;
+        }
         let words = "It answers out loud and draws on the picture. All you add is a Gemini API key.";
         let sub = Text::new(
             words,
@@ -740,13 +744,14 @@ impl eframe::App for PenlightApp {
             self.phone.0 = now;
             penlight_mobile::look_around();
         }
-        // egui knows these edges on iOS, but not on Android.
-        #[cfg(target_os = "android")]
-        {
-            let scale = input.viewport().native_pixels_per_point.unwrap_or(1.0);
-            let [left, top, right, bottom] = penlight_mobile::edges().map(|px| px / scale);
-            input.safe_area_insets = Some(SafeAreaInsets(epaint::MarginF32 { left, right, top, bottom }));
-        }
+        // egui does not know what covers the screen on Android, nor the keyboard on iOS.
+        let scale = if cfg!(target_os = "android") {
+            input.viewport().native_pixels_per_point.unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        let [left, top, right, bottom] = penlight_mobile::edges().map(|covered| covered / scale);
+        input.safe_area_insets = Some(SafeAreaInsets(epaint::MarginF32 { left, right, top, bottom }));
         let on = self.engine.state().is_on();
         if on != self.phone.1 {
             self.phone.1 = on;

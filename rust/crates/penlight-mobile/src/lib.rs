@@ -2,7 +2,7 @@
 //!
 //! * `ask`, `allowed`: permission for the camera and the microphone;
 //! * `paste`: the clipboard, which egui leaves out on phones;
-//! * `look_around`, `screen_turn`: which way up the screen is held;
+//! * `look_around`, `screen_turn`, `edges`: how the screen is held and what covers it;
 //! * `keep_awake`: no sleeping in the middle of a conversation.
 
 #[cfg(target_os = "android")]

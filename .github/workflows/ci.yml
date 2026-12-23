@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-  # pull_request: temporary
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -50,7 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # GitHub has too few Macs with Apple silicon, and gives up on jobs that wait too long for one.
+        os: [windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -81,7 +82,7 @@ jobs:
 
   ios:
     name: iOS (lints)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

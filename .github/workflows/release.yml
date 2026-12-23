@@ -116,7 +116,9 @@ jobs:
           - { name: macOS (universal), system: macos }
           - { name: iOS (iPhone and iPad), system: ios }
           - { name: iOS simulator, system: ios-simulator }
-    runs-on: macos-26
+    # GitHub has too few Macs with Apple silicon, and gives up on jobs that wait too long for one.
+    # An Intel Mac builds the same files.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
