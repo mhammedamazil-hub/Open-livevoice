@@ -6,7 +6,6 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-  pull_request: # temporary
 
 permissions:
   contents: read

@@ -1,11 +1,9 @@
 name: Try (temporary)
 on:
   pull_request:
-concurrency:
-  group: try-${{ github.ref }}
-  cancel-in-progress: true
 env:
   NDK: 27.2.12479018
+  ANDROID_AVD_HOME: /home/runner/avd
 defaults:
   run:
     working-directory: rust
@@ -39,9 +37,11 @@ jobs:
       - run: ../.github/report.sh cargo apk build -p penlight-ui --lib --target x86_64-linux-android
       - name: Emulator
         run: |
+          mkdir -p $ANDROID_AVD_HOME
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back emulated -camera-front emulated > /tmp/emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 5; tail -5 /tmp/emu.log
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 20
           adb install target/debug/apk/*.apk
           adb logcat -c
@@ -56,42 +56,7 @@ jobs:
         run: |
           adb shell pidof app.penlight || echo "::error::not running"
           adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+          ../.github/shot.sh emu /tmp/emu.log
           adb logcat -d | grep -iE "penlight|RustStdout|AndroidRuntime|DEBUG|panick|eframe|egui|winit" | tail -80 > /tmp/log.txt || true
           ../.github/shot.sh log /tmp/log.txt
 
-  ios-run:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-      - run: ../.github/report.sh packaging/apple.sh ios-simulator
-      - name: Start
-        run: |
-          brew install webp > /dev/null 2>&1
-          xcodebuild -version
-          id=$(xcrun simctl list devices available | grep -m1 "iPhone" | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot $id; xcrun simctl bootstatus $id -b
-          xcrun simctl install $id target/packages/ios-simulator/Penlight.app
-          xcrun simctl launch --stdout=/tmp/out.txt --stderr=/tmp/err.txt $id app.penlight
-          sleep 15
-          xcrun simctl io $id screenshot /tmp/a.png
-          ../.github/shot.sh start /tmp/a.png
-      - name: With a key
-        run: |
-          id=$(xcrun simctl list devices booted | grep -m1 "iPhone" | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl terminate $id app.penlight || echo "::error::was not running"
-          xcrun simctl privacy $id grant camera app.penlight || true
-          xcrun simctl privacy $id grant microphone app.penlight || true
-          SIMCTL_CHILD_GEMINI_API_KEY=made-up-key-1234 xcrun simctl launch --stdout=/tmp/out2.txt --stderr=/tmp/err2.txt $id app.penlight
-          sleep 12
-          xcrun simctl io $id screenshot /tmp/b.png
-          ../.github/shot.sh key /tmp/b.png
-      - name: Log
-        if: always()
-        run: |
-          cat /tmp/out.txt /tmp/err.txt /tmp/out2.txt /tmp/err2.txt | tail -60 > /tmp/log.txt || true
-          ls ~/Library/Logs/DiagnosticReports | grep -i penlight >> /tmp/log.txt || true
-          ../.github/shot.sh log /tmp/log.txt
