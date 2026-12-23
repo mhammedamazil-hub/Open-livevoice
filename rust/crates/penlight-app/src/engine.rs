@@ -26,7 +26,10 @@ pub(crate) enum News {
     /// From conversation number `.0`. Late news from an earlier one is ignored.
     Session(u64, SessionEvent),
     /// Where the marks belong in picture `key`. `None` for those that were not found.
-    Located { key: u64, places: Vec<(u32, Option<Area>)> },
+    Located {
+        key: u64,
+        places: Vec<(u32, Option<Area>)>,
+    },
     /// No exact places for these marks.
     NotLocated(Vec<u32>, Error),
     Thought {

@@ -41,16 +41,9 @@ jobs:
           sudo apt-get install -y pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l-dev \
             libgl1-mesa-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
       - run: ../.github/report.sh cargo fmt --all -- --check
-        continue-on-error: true
       - run: ../.github/report.sh cargo clippy --workspace --all-targets -- -D warnings
       - run: ../.github/report.sh cargo clippy --target wasm32-unknown-unknown -p penlight-ui --lib -- -D warnings
       - run: ../.github/report.sh cargo test --workspace --no-fail-fast
-      - name: Lock file (temporary)
-        if: always()
-        run: |
-          cargo fmt --all
-          git diff --no-color | gzip -9 | base64 -w 3000 > /tmp/lock || true
-          n=0; while read -r l; do echo "::notice title=lock $n::$l"; n=$((n+1)); done < /tmp/lock
 
   windows-and-mac:
     name: Tests (${{ matrix.os }})

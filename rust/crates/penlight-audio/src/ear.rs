@@ -82,8 +82,8 @@ impl Ear {
             self.before.clear();
             return Heard { voice: self.voice.hear(chunk.level, CHUNK_MS), send: vec![chunk.pcm] };
         };
-        let someone = chunk.level > self.voice.bar() + OVER_VOICE_DB
-            && chunk.level > chunk.raw - TAKEN_OUT_DB;
+        let someone =
+            chunk.level > self.voice.bar() + OVER_VOICE_DB && chunk.level > chunk.raw - TAKEN_OUT_DB;
         let voice = self.voice.hear_over(someone, CHUNK_MS);
         if self.open {
             self.open = voice != Some(Voice::Stopped);

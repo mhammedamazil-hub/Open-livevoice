@@ -74,6 +74,7 @@ package = "app.penlight"
 # Phones, older phones, and Chromebooks and emulators.
 build_targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]
 resources = "assets/android"
+assets = "assets/notices"
 
 [package.metadata.android.sdk]
 min_sdk_version = 26

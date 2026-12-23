@@ -3,14 +3,31 @@
 ```
  camera ──► screen (every picture)
    │  └───► tracker (small grey copy, while drawing is on)
-   └──────► Gemini Live (one JPEG a second)          ┌─► second model (sharp photo, on request)
- microphone ─► 16 kHz, 40 ms pieces ─► Gemini Live ──┤
- speaker ◄── 24 kHz voice ◄────────────┘             └─► drawing ─► tracker ─► ink on the picture
+   └──────► Gemini Live (one JPEG a second)              ┌─► second model (sharp photo, on request)
+ microphone ─► own voice taken out ─► ear ─► Gemini Live ┤
+                    ▲                             │      └─► drawing ─► exact place (sharp photo)
+ speaker ◄── 24 kHz voice ◄───────────────────────┘                        └─► tracker ─► ink on the picture
 ```
 
 One task (`penlight-app/src/engine.rs`) owns all state. The screen sends it commands and reads
 snapshots. Queues are short and drop when full, so a slow network costs a piece of sound or a picture,
 never memory. Pictures use a single slot: an old one is never sent after a newer one exists.
+
+## Not hearing itself
+
+A phone on a table hears its own loudspeaker better than the person in front of it. Gemini takes any sound for an
+interruption, so without a remedy it stops itself after a few words. There are two steps, both in `penlight-audio`:
+
+1. **Take the voice out** (`echo.rs`). The app knows exactly what it plays. WebRTC's echo canceller, in its Rust version,
+   learns how the room and the loudspeaker change that sound and subtracts it. Browsers do this themselves.
+2. **Listen before passing on** (`ear.rs`). While the app speaks, Gemini gets silence. The microphone is opened only
+   for a sound that lasts a quarter of a second, stands out from the room, and was hardly weakened by step 1.
+   It then sends the half second before that too, so the first word is not lost. All this only counts once the app
+   could speak for two seconds without hearing itself: until then the canceller is still learning.
+
+The numbers in `ear.rs` come from recorded speech in simulated rooms. At full volume a small loudspeaker distorts, and
+what is left of its voice sounds like a person. The app does not open the microphone then, so it finishes its answer
+rather than stopping itself.
 
 ## Drawing on a moving object
 
@@ -31,9 +48,10 @@ moved since.
 
 The picture on screen and its marks always belong to the same frame, so ink does not lag behind.
 
-The live model sees small pictures and points roughly. With the second model on, the mark appears at once
-where the live model put it. Then the second model is asked for the exact box in that same picture, and
-the mark glides there.
+The live model sees small pictures and points roughly. So the marks are not shown at once. A sharp photo and a
+description of each thing go to a small, quick model, which returns the exact box. The mark then appears there, carried to
+the present by the same steps as above. If the answer takes longer than two seconds, the mark appears where the live
+model pointed and glides to its place when the answer comes.
 
 ## Tools the live model can call
 
@@ -49,7 +67,9 @@ flipping a switch during a conversation tells the model. That avoids reconnectin
 ## When things go wrong
 
 * **Dropped connection:** reconnects with the last resumption handle, waiting 0.4 s, 0.8 s and so on, six times.
-* **Server moving on (`goAway`):** reconnects at once and keeps the conversation.
+* **Server moving on (`goAway`):** lets an answer finish, for 12 seconds at most, then reconnects and keeps the
+  conversation.
+* **No exact place** (limit reached, no access, thing not found): the mark stays where the live model pointed.
 * **No access to `gemini-live-1`:** tries `gemini-4-live` once and says so.
 * **No microphone or speaker:** the conversation continues with subtitles, and a message says what is missing.
 * **Second model fails:** the live model is told, and answers by itself.

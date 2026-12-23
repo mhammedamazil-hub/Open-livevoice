@@ -41,12 +41,14 @@ For the browser version, see `web/build.sh`. For Android, iPhone, iPad and Mac p
 
 You can interrupt it at any time by talking.
 
+When it draws, a small and quick model looks for the exact place of each thing first. That uses the same key too.
+
 Two switches in Settings are off until you turn them on:
 
 * **Draw on the picture.** Same as the pen.
 * **Second model for hard questions.** Hands maths, small print and tricky problems to
   `gemini-4-hydrogen` together with a sharp photo. Its working appears as a note on the screen.
-  It also finds the exact place of things that get marked. It uses the same key.
+  It uses the same key.
 
 ![Marks on a moving picture](docs/live.jpg)
 
@@ -94,7 +96,8 @@ docs/                how it works, what is tested, what is missing
 ## Credits
 
 Typeface: Atkinson Hyperlegible Next, by the Braille Institute (SIL Open Font License, see
-`crates/penlight-ui/assets/FONT-LICENSE.txt`). Photo on the first screen: Alex Khoury, Pexels.
-Footage in the second picture: cottonbro studio, Pexels.
+`crates/penlight-ui/assets/notices/`). Photo on the first screen: Alex Khoury, Pexels.
+Footage in the second picture: cottonbro studio, Pexels. The echo canceller is WebRTC's, in the Rust version sonora
+(BSD 3-Clause, same folder).
 
 Code: MIT.

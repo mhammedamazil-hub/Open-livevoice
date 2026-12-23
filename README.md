@@ -22,8 +22,8 @@ Windows, macOS, Android, iPhone and iPad, and in the browser as WebAssembly.
 - **Live camera.** Gemini looks at one picture a second while the conversation is on.
 - **Drawing on the picture.** Circles, arrows, numbered steps and turn directions, which follow the object
   when the camera moves. Off until you turn it on.
-- **A second model for hard questions.** Maths, small print and exact positions go to a stronger model
-  together with a sharp photo. Off until you turn it on.
+- **A second model for hard questions.** Maths and small print go to a stronger model together with a sharp
+  photo. Off until you turn it on.
 - **Subtitles**, mute, a choice of camera and voice, and automatic reconnecting.
 - **Your own key.** It goes to Google and nowhere else. There is no server in between.
 
@@ -31,14 +31,14 @@ Windows, macOS, Android, iPhone and iPad, and in the browser as WebAssembly.
 
 *This picture comes from the test bench: real footage and a scripted stand-in for Gemini.*
 
-## State of version 0.0.1
+## State of version 0.0.2
 
-This is a first release. Please read this before you rely on it.
+This is an early release. Please read this before you rely on it.
 
-- **A conversation with the real Gemini has not been tested yet**, because no API key was available. What was
-  tested is everything around it: the complete app against a stand-in, and Google's server refusing a made-up key.
-- **The phone apps have not run on a real phone**, only in Android's emulator and Apple's iPhone simulator. Real cameras,
-  microphones and speakers are still to be tried. [What was tested, and how](rust/docs/TESTING.md) has the details.
+- **It has run on one real Android phone** (version 0.0.1). The conversation worked, but answers stopped after a few words
+  and marks landed beside the thing. Version 0.0.2 is made to fix both. It has not been on a real phone itself yet.
+- **The iPhone app has only run in Apple's simulator**, which has no camera.
+  [What was tested, and how](rust/docs/TESTING.md) has the details.
 - Nothing is signed by an identified developer, so systems will warn you. See [Install](#install).
 
 ## Compatibility
@@ -77,7 +77,7 @@ be renewed every seven days. Without that, use the browser version.
 **Browser.** Unpack it and serve the folder. Cameras work only on https pages and on localhost:
 
 ```bash
-python3 -m http.server -d penlight-0.0.1-web-wasm 8000    # then open http://localhost:8000
+python3 -m http.server -d penlight-0.0.2-web-wasm 8000    # then open http://localhost:8000
 ```
 
 To put it on GitHub Pages, choose *GitHub Actions* as the source in the repository's *Settings → Pages*, then run the
@@ -106,8 +106,8 @@ GEMINI_API_KEY="your-key" cargo run --release -p penlight-ui
 **Never commit a key, and never build yours into a copy for others.** Anyone can read it out. On the free tier,
 Google may use what you send to improve its products.
 
-The models are `gemini-live-1` (or `gemini-4-live` if your key has no access to it) and `gemini-4-hydrogen` for hard
-questions. More in [rust/docs/GEMINI.md](rust/docs/GEMINI.md).
+The models are `gemini-live-1` (or `gemini-4-live` if your key has no access to it), `gemini-3.5-flash-lite` for the
+exact place of a mark, and `gemini-4-hydrogen` for hard questions. More in [rust/docs/GEMINI.md](rust/docs/GEMINI.md).
 
 ## Build it yourself
 
@@ -184,7 +184,7 @@ To try the app without a key, there is a [test bench](rust/docs/TESTING.md#try-i
 | Language | Rust, edition 2021 |
 | Screen | [egui](https://github.com/emilk/egui), drawn with OpenGL (Metal on iOS, WebGL 2 in browsers) |
 | AI | Gemini Live API over WebSocket, `generateContent` over HTTPS |
-| Sound | [cpal](https://github.com/RustAudio/cpal), Web Audio in browsers |
+| Sound | [cpal](https://github.com/RustAudio/cpal) and WebRTC's echo canceller in Rust, Web Audio in browsers |
 | Camera | [nokhwa](https://github.com/l1npengtul/nokhwa) on computers, Camera2 on Android, AVFoundation on iOS, `getUserMedia` in browsers |
 | Drawing on moving objects | An own tracker: pyramidal Lucas-Kanade and RANSAC |
 
@@ -222,12 +222,27 @@ CHANGELOG.md  CONTRIBUTING.md  SECURITY.md
 | No picture in the browser | The page has to be on https or localhost, and the camera has to be allowed for it |
 | "The camera is blocked" on a phone | Allow *Camera* and *Microphone* for Penlight in the phone's settings |
 | No camera or microphone on a Mac | *System Settings → Privacy & Security → Camera* and *Microphone* |
-| It interrupts itself | Use headphones on a computer. Browsers remove the echo, the desktop programs do not |
+| It does not notice that you interrupt it | Turn the volume down a little. At full volume a small loudspeaker distorts, and your voice cannot be told from its own |
+| It stops in the middle of an answer | Update to 0.0.2 or later. If it still happens, use headphones, and please open an issue with the name of the phone |
+| Marks land beside the thing | Hold the camera still while you ask, and say exactly which thing you mean. *Settings* must name a model for exact places |
+| Android asks to scan the app, or says it might be harmful | See [below](#android-warns-about-the-app) |
 | It ends when muted | Gemini hangs up after two minutes without sound or pictures |
 | The key is not remembered on Linux | Install a keychain such as GNOME Keyring or KWallet |
 | The build does not find ALSA, udev or clang | Install the libraries under [Prerequisites](#prerequisites) |
 | `web/build.sh` asks for another wasm-bindgen | Its version has to match `Cargo.lock`. Install the one it names |
 | More detail about an error | Start the desktop program with `RUST_LOG=debug` |
+
+### Android warns about the app
+
+Both warnings are about where the app comes from, not about something found in it.
+
+- **"File might be harmful", from Chrome.** Chrome can say this about any `.apk` that does not come from a store. It says it
+  less often if you have been on the page before that day and tap the link there yourself.
+- **"App scan recommended", from Play Protect.** It has never seen this app before. *Scan app* sends it to Google and then
+  installs it.
+
+Nothing inside the app can switch these off. What does make them go away is a lasting signing key and a developer
+account that Google has verified: [rust/docs/PLATFORMS.md](rust/docs/PLATFORMS.md#android-and-its-warnings).
 
 ## License
 
@@ -236,5 +251,8 @@ license text and without the name of a copyright holder, so there is no `LICENSE
 please ask before you build on this.
 
 The typeface is Atkinson Hyperlegible Next by the Braille Institute, under the
-[SIL Open Font License](rust/crates/penlight-ui/assets/FONT-LICENSE.txt). Photo on the first screen: Alex Khoury, Pexels.
+[SIL Open Font License](rust/crates/penlight-ui/assets/notices/FONT-LICENSE.txt). Photo on the first screen: Alex Khoury, Pexels.
 Footage in the second picture: cottonbro studio, Pexels.
+
+The echo canceller is [sonora](https://github.com/dignifiedquire/sonora), a Rust version of the one in WebRTC, under the
+[BSD 3-Clause License](rust/crates/penlight-ui/assets/notices/ECHO-CANCELLER-LICENSE.txt).
