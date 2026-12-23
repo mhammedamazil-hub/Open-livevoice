@@ -43,7 +43,7 @@ jobs:
       - run: ../.github/report.sh cargo fmt --all -- --check
       - run: ../.github/report.sh cargo clippy --workspace --all-targets -- -D warnings
       - run: ../.github/report.sh cargo clippy --target wasm32-unknown-unknown -p penlight-ui --lib -- -D warnings
-      - run: ../.github/report.sh cargo test --workspace
+      - run: ../.github/report.sh cargo test --workspace --no-fail-fast
 
   windows-and-mac:
     name: Tests (${{ matrix.os }})
@@ -59,7 +59,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - run: ../.github/report.sh cargo test --workspace
+      - run: ../.github/report.sh cargo test --workspace --no-fail-fast
+
+  arm:
+    # Phones have ARM processors, and sound and tracking have code of their own for them.
+    name: Tests of sound and tracking (ARM)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev
+      - run: ../.github/report.sh cargo test -p penlight-audio -p penlight-vision --no-fail-fast
 
   android:
     name: Android (lints)
@@ -79,6 +95,28 @@ jobs:
           echo "CC_aarch64_linux_android=$bin/aarch64-linux-android26-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
       - run: ../.github/report.sh cargo clippy --target aarch64-linux-android -p penlight-ui --lib -- -D warnings
+
+  # Uses a little of the key's daily limit, so only when started by hand. Needs the secret
+  # GEMINI_API_KEY.
+  gemini:
+    name: Real Gemini
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Ask it about a picture
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "::error::The secret GEMINI_API_KEY is not set."; exit 1; fi
+          cargo test -p penlight-gemini --test real -- --ignored --nocapture --test-threads 1 2>&1 |
+            tee /tmp/said || failed=1
+          grep -E "ms:|off by|panicked|test |assert" -A1 /tmp/said | head -9 | sed 's/^/::notice title=Gemini::/' || true
+          exit ${failed:-0}
 
   ios:
     name: iOS (lints)

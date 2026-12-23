@@ -106,7 +106,7 @@ impl PenlightApp {
         switch_row(
             ui,
             "Second model for hard questions",
-            "Maths, small print and tricky problems go to a stronger Gemini model with a sharp photo. It also puts marks in their exact place. Free, on the same key.",
+            "Maths, small print and tricky problems go to a stronger Gemini model with a sharp photo. Free, on the same key.",
             &mut s.helper,
         );
         ui.add_space(22.0);
@@ -193,22 +193,25 @@ impl PenlightApp {
         heading(ui, "Gemini models");
         label(
             ui,
-            "Both are free of charge on Google's free tier, within its limits.",
+            "All of them are free of charge on Google's free tier, within its limits.",
             14.5,
             Weight::Regular,
             FAINT,
         );
         ui.add_space(10.0);
-        let names = self.model_names.get_or_insert_with(|| (s.live_model.clone(), s.helper_model.clone()));
-        label(ui, "Sees and talks", 14.5, Weight::Semibold, PRINT);
-        ui.add_space(4.0);
-        let live_done = field(ui, "live-model", &mut names.0);
-        ui.add_space(10.0);
-        label(ui, "Second model", 14.5, Weight::Semibold, PRINT);
-        ui.add_space(4.0);
-        let helper_done = field(ui, "helper-model", &mut names.1);
-        if live_done || helper_done {
-            (s.live_model, s.helper_model) = names.clone();
+        let names = self
+            .model_names
+            .get_or_insert_with(|| [&s.live_model, &s.locate_model, &s.helper_model].map(Clone::clone));
+        let mut done = false;
+        let rows = ["Sees and talks", "Finds the exact place to draw", "Hard questions"];
+        for (what, name) in rows.iter().zip(names.iter_mut()) {
+            label(ui, what, 14.5, Weight::Semibold, PRINT);
+            ui.add_space(4.0);
+            done |= field(ui, what, name);
+            ui.add_space(10.0);
+        }
+        if done {
+            [s.live_model, s.locate_model, s.helper_model] = names.clone();
             *s = std::mem::take(s).tidy();
             self.model_names = None;
         }

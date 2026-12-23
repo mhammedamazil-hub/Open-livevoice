@@ -4,6 +4,7 @@
 //! both streams and takes orders. Closing a stream releases the device: the system's "microphone
 //! in use" light goes out when the user mutes.
 
+use crate::echo::Canceller;
 use crate::pipeline::{MicChunk, MicPipeline};
 pub use crate::playback::Speaker;
 use crate::Lost;
@@ -90,11 +91,6 @@ impl Audio {
         self.order(Order::List(tx));
         rx.await.unwrap_or_default()
     }
-
-    /// The speaker's sound can reach the microphone: there is no echo cancellation here.
-    pub fn hears_itself(&self) -> bool {
-        true
-    }
 }
 
 impl Drop for Audio {
@@ -153,12 +149,13 @@ impl Desk {
         let format = c.sample_format();
         let config = plain(c.channels(), c.sample_rate());
         let pipeline = MicPipeline::new(config.sample_rate, config.channels);
+        let echo = Canceller::new(self.speaker.played());
         let lost = self.lost.clone();
         let stream = match format {
-            SampleFormat::F32 => mic::<f32>(&device, config, pipeline, sink, lost),
-            SampleFormat::I16 => mic::<i16>(&device, config, pipeline, sink, lost),
-            SampleFormat::I32 => mic::<i32>(&device, config, pipeline, sink, lost),
-            SampleFormat::U16 => mic::<u16>(&device, config, pipeline, sink, lost),
+            SampleFormat::F32 => mic::<f32>(&device, config, (pipeline, echo), sink, lost),
+            SampleFormat::I16 => mic::<i16>(&device, config, (pipeline, echo), sink, lost),
+            SampleFormat::I32 => mic::<i32>(&device, config, (pipeline, echo), sink, lost),
+            SampleFormat::U16 => mic::<u16>(&device, config, (pipeline, echo), sink, lost),
             f => Err(Error::Hardware(Device::Microphone, format!("{f:?} samples"))),
         }?;
         stream.play().map_err(|e| explain(&e, Device::Microphone))?;
@@ -225,11 +222,19 @@ fn explain(e: &cpal::Error, d: Device) -> Error {
     }
 }
 
+/// The stream goes on after these: a crackle because the system was busy for a moment (an "xrun",
+/// common on phones), a priority that was refused, or a new route such as headphones.
+fn is_harmless(k: cpal::ErrorKind) -> bool {
+    use cpal::ErrorKind::{DeviceChanged, RealtimeDenied, Xrun};
+    matches!(k, Xrun | DeviceChanged | RealtimeDenied)
+}
+
 fn on_trouble(lost: mpsc::Sender<Lost>, d: Device) -> impl FnMut(cpal::Error) + Send + 'static {
     move |e| {
-        tracing::warn!("{d}: {e}");
-        // A changed route (headphones plugged in) recovers by itself.
-        if !matches!(e.kind(), cpal::ErrorKind::DeviceChanged | cpal::ErrorKind::RealtimeDenied) {
+        if is_harmless(e.kind()) {
+            tracing::debug!("{d}: {e}");
+        } else {
+            tracing::warn!("{d}: {e}");
             let _ = lost.try_send(Lost(d));
         }
     }
@@ -238,7 +243,7 @@ fn on_trouble(lost: mpsc::Sender<Lost>, d: Device) -> impl FnMut(cpal::Error) + 
 fn mic<T>(
     device: &cpal::Device,
     config: StreamConfig,
-    mut pipeline: MicPipeline,
+    (mut pipeline, mut echo): (MicPipeline, Canceller),
     sink: mpsc::Sender<MicChunk>,
     lost: mpsc::Sender<Lost>,
 ) -> Result<Stream>
@@ -248,9 +253,14 @@ where
 {
     let on_sound = move |data: &[T], _: &cpal::InputCallbackInfo| {
         // A full queue means the app is behind. Dropping is better than blocking the sound card.
-        pipeline.feed(data.iter().map(|s| f32::from_sample(*s)), |c| {
-            let _ = sink.try_send(c);
-        });
+        let sound = data.iter().map(|s| f32::from_sample(*s));
+        pipeline.feed(
+            sound,
+            |s| echo.clean(s),
+            |c| {
+                let _ = sink.try_send(c);
+            },
+        );
     };
     device
         .build_input_stream(config, on_sound, on_trouble(lost, Device::Microphone), None)
@@ -278,4 +288,20 @@ where
     device
         .build_output_stream(config, on_need, on_trouble(lost, Device::Speaker), None)
         .map_err(|e| explain(&e, Device::Speaker))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crackle_is_not_a_lost_device() {
+        let (tx, mut rx) = mpsc::channel(4);
+        let mut report = on_trouble(tx, Device::Speaker);
+        report(cpal::ErrorKind::Xrun.into());
+        report(cpal::ErrorKind::DeviceChanged.into());
+        assert!(rx.try_recv().is_err(), "the voice must go on");
+        report(cpal::ErrorKind::DeviceNotAvailable.into());
+        assert_eq!(rx.try_recv(), Ok(Lost(Device::Speaker)));
+    }
 }

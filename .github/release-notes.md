@@ -12,7 +12,7 @@ You need a Gemini API key of your own: <https://aistudio.google.com/app/apikey>
 | **Linux** | `penlight-@VERSION@-linux-x86_64.tar.gz`, for ARM `…-linux-aarch64.tar.gz` |
 | **Browser** (WebAssembly) | `penlight-@VERSION@-web-wasm.zip`, for any https server |
 
-[How to install each of them](https://github.com/mhammedamazil-hub/Open-livevoice/blob/v@VERSION@/README.md#install) · [What was tested, and what was not](https://github.com/mhammedamazil-hub/Open-livevoice/blob/v@VERSION@/rust/docs/TESTING.md)
+[How to install each of them](https://github.com/mhammedamazil-hub/Penlight/blob/v@VERSION@/README.md#install) · [What was tested, and what was not](https://github.com/mhammedamazil-hub/Penlight/blob/v@VERSION@/rust/docs/TESTING.md)
 
 No package is signed by an identified developer, so your system may warn you. GitHub adds the source code below as `.zip` and `.tar.gz`.
 

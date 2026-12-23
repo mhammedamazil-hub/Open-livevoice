@@ -3,6 +3,36 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org).
 
+## [0.0.2] - 2026-12-23
+
+### Fixed
+
+- **Answers should no longer stop after a few words.** On a phone without headphones, the microphone heard Penlight's own
+  voice, and Gemini took that for somebody interrupting it. The phone apps and the desktop programs now take their own voice out of
+  what the microphone hears, and Gemini hears silence until somebody really talks over it.
+- An answer is spoken to its end when the connection changes in the middle of it.
+- Late sound no longer leaves gaps in the voice: a short reserve is built up first.
+- What you said last no longer replaces the subtitle of the answer to it.
+
+### Better
+
+- **Marks land closer to where they belong.** A third model, `gemini-3.5-flash-lite`, looks for each thing in a sharp photo before its
+  mark appears. Until now only the live model's rough guess was used, unless the second model was turned on. A mark
+  appears up to two seconds later because of this.
+- Marks stay on the picture they were meant for, also when Gemini draws late in a long answer.
+- You can interrupt it over a loudspeaker on computers as well.
+
+### Changed
+
+- The project is called Penlight now, and so is its address on GitHub.
+
+### Known limits
+
+- This version has not been tried on a phone or with the real Gemini before its release. See
+  [what was tested](rust/docs/TESTING.md).
+- Close to full volume, Penlight often does not notice that you interrupt it.
+- The Android app has another signature than 0.0.1. Uninstall the old one first, then enter the key again.
+
 ## [0.0.1] - 2026-12-23
 
 The first public release.
@@ -37,4 +67,5 @@ The first public release.
 - No package is signed by an identified developer. The iOS app has to be signed before it can be installed.
 - The desktop programs do not remove echo. Use headphones.
 
-[0.0.1]: https://github.com/mhammedamazil-hub/Open-livevoice/releases/tag/v0.0.1
+[0.0.2]: https://github.com/mhammedamazil-hub/Penlight/releases/tag/v0.0.2
+[0.0.1]: https://github.com/mhammedamazil-hub/Penlight/releases/tag/v0.0.1

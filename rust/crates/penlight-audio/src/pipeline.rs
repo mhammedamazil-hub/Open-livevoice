@@ -11,6 +11,8 @@ pub struct MicChunk {
     pub pcm: Vec<u8>,
     /// dBFS.
     pub level: f32,
+    /// The same before the app's own voice was taken out.
+    pub raw: f32,
 }
 
 /// Turns whatever a microphone delivers into the chunks Gemini expects.
@@ -31,7 +33,13 @@ impl MicPipeline {
         }
     }
 
-    pub fn feed(&mut self, interleaved: impl Iterator<Item = f32>, mut emit: impl FnMut(MicChunk)) {
+    /// `clean` may improve each piece before it is measured and packed.
+    pub fn feed(
+        &mut self,
+        interleaved: impl Iterator<Item = f32>,
+        mut clean: impl FnMut(&mut [f32]),
+        mut emit: impl FnMut(MicChunk),
+    ) {
         self.mono.clear();
         let (mut sum, mut seen) = (0.0, 0);
         for s in interleaved {
@@ -44,10 +52,12 @@ impl MicPipeline {
         }
         self.resampler.run(&self.mono, &mut self.ready);
         while self.ready.len() >= CHUNK {
+            let raw = loudness(&self.ready[..CHUNK]);
+            clean(&mut self.ready[..CHUNK]);
             let level = loudness(&self.ready[..CHUNK]);
             let mut pcm = Vec::with_capacity(CHUNK * 2);
             self.ready.drain(..CHUNK).for_each(|s| push_pcm16(s, &mut pcm));
-            emit(MicChunk { pcm, level });
+            emit(MicChunk { pcm, level, raw });
         }
     }
 }
@@ -67,7 +77,7 @@ mod tests {
             })
             .collect();
         for block in sound.chunks(882) {
-            p.feed(block.iter().copied(), |c| chunks.push(c));
+            p.feed(block.iter().copied(), |_| {}, |c| chunks.push(c));
         }
         assert!((24..=25).contains(&chunks.len()));
         assert!(chunks.iter().all(|c| c.pcm.len() == 1280));
@@ -78,9 +88,11 @@ mod tests {
     fn keeps_a_partial_chunk_for_later() {
         let mut p = MicPipeline::new(16_000, 1);
         let mut n = 0;
-        p.feed([0.1; 600].into_iter(), |_| n += 1);
+        p.feed([0.1; 600].into_iter(), |_| {}, |_| n += 1);
         assert_eq!(n, 0);
-        p.feed([0.1; 60].into_iter(), |_| n += 1);
+        // And what is measured is the cleaned sound.
+        let silent = |c: MicChunk| n += usize::from(c.level < -100.0 && c.raw > -21.0);
+        p.feed([0.1; 60].into_iter(), |s| s.fill(0.0), silent);
         assert_eq!(n, 1);
     }
 }

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.0.2"
 edition = "2021"
 license = "MIT"
 
@@ -42,6 +42,16 @@ opt-level = 1
 
 # The tracker runs on every camera frame, so it is optimised even in debug builds.
 [profile.dev.package.penlight-vision]
+opt-level = 3
+
+# Nor can the echo canceller do without.
+[profile.dev.package.sonora]
+opt-level = 3
+[profile.dev.package.sonora-aec3]
+opt-level = 3
+[profile.dev.package.sonora-common-audio]
+opt-level = 3
+[profile.dev.package.sonora-fft]
 opt-level = 3
 
 [profile.release]

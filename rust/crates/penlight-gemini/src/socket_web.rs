@@ -7,9 +7,6 @@ use tokio::sync::mpsc;
 use wasm_bindgen::{prelude::Closure, JsCast, JsValue};
 use web_sys::{BinaryType, CloseEvent, MessageEvent, WebSocket};
 
-/// Pictures are skipped while more than this is waiting to be sent.
-const BACKLOG: u32 = 400_000;
-
 pub struct GeminiSocket {
     url: String,
     key: ApiKey,
@@ -101,8 +98,8 @@ impl Socket for Open {
         let _ = self.ws.close_with_code(1000);
     }
 
-    fn congested(&self) -> bool {
-        self.ws.buffered_amount() > BACKLOG
+    fn waiting(&self) -> usize {
+        self.ws.buffered_amount() as usize
     }
 }
 

@@ -1,31 +1,42 @@
 # What was tested, and what was not
 
-23 December 2026, on Linux and on GitHub's machines for Windows, macOS, Android and iOS. No API key, webcam,
+23 December 2026, for version 0.0.2, on Linux and on GitHub's machines for Windows, macOS, Android and iOS. No webcam,
 sound card or phone was available.
 
-## Not tested: a conversation with the real Gemini
+## A real phone, once
 
-This is the big one. Without a key, nobody has yet heard Gemini answer through this app, or seen how
-precisely it points when it draws. Everything around it is tested, up to and including Google's server
-refusing a made-up key. If marks land beside the thing, turn on the second model: exact positions are its job.
+Version 0.0.1 ran on one real Android phone, with a real key. It installed, saw through the camera, heard, and answered.
+Two things were wrong: answers stopped after a few words, and marks landed beside the thing.
 
-## Not tested: a real phone
+**Version 0.0.2 is made to fix both, but has not been on a phone yet**, and has not talked to the real Gemini. What stands
+behind the fixes:
 
-The phone apps have run in Android's emulator and in Apple's iPhone simulator, not on a phone. The emulator has an
-artificial camera, the simulator has none. So these are open: real cameras and their speed, the camera on iOS
-altogether, the microphone and the speaker, echo, Bluetooth headsets, phone calls in between, and battery use.
+* **Answers that stop.** The most likely reason: the app gave Gemini its own voice from the loudspeaker, and Gemini took
+  it for an interruption. Tested with recorded speech in simulated rooms: 10 passages of 20 seconds, played at 8 settings from quiet to so loud
+  that the loudspeaker distorts. The app never interrupted itself. Somebody who talked over it clearly got through
+  every time at low and medium volume, about half of the time close to full volume, and never with a badly distorting
+  loudspeaker. Quiet speech got through less often. The settings were chosen with these same recordings, and the
+  simulation used the original echo canceller in C++. An automatic test does the same on a small scale with the one in the app.
+* **Marks beside the thing.** Until now the live model's rough guess was used. Now a model made for looking at pictures
+  finds the exact place first. The path is tested against a stand-in. How precise that model really is has not been measured.
 
-## Automatic: `cargo test --workspace`, 86 tests
+## Not tested
 
-GitHub runs them on Linux, Windows and macOS for every pull request.
+* The iPhone app on a phone. The simulator has no camera, so the camera on iOS has never run.
+* On any phone: Bluetooth headsets, phone calls in between, and battery use.
+
+## Automatic: `cargo test --workspace`, 104 tests
+
+GitHub runs them on Linux, Windows and macOS for every pull request, and those for sound and tracking also on an ARM
+processor, as phones have.
 
 | Part | What is checked |
 |---|---|
-| Whole engine | Against a scripted stand-in for Gemini, over a real WebSocket and real HTTP: sees, draws, has the mark corrected by the second model, asks it a hard question, shows the note, subtitles, switches off. Also: falls back to Gemini 4 Live, explains a wrong key, refuses to draw while drawing is off. |
+| Whole engine | Against a scripted stand-in for Gemini, over a real WebSocket and real HTTP: sees, draws, has the exact place of a mark looked up, asks the second model a hard question, shows the note, subtitles, switches off. Also: falls back to Gemini 4 Live, explains a wrong key, refuses to draw while drawing is off. |
 | Tracker | With an artificial camera whose movement is known exactly. While it moves, turns 20 degrees, zooms by a third and gets darker, a mark stays within 2 pixels of 180. An answer that comes 1.5 s late still lands on the object. A mark comes back after its object left the picture. Nothing jitters at rest. |
-| Session | Resuming after a drop, moving on when the server asks, refused handles, giving up, wrong keys |
+| Session | Resuming after a drop, finishing an answer before moving on when the server asks, refused handles, giving up, wrong keys |
 | Messages | Everything sent and received, including untidy positions from the model |
-| Sound | Resampling, voice detection, not interrupting itself, instant silence |
+| Sound | Resampling, voice detection, instant silence. In a simulated room with an echo, the app does not interrupt itself, and somebody who talks over it gets through |
 | Camera | Webcam formats, a phone's picture turned upright, one upload a second, nothing sent before the start, unplugging, a camera the system has taken for a while, letting go of the device |
 | Storage | The key never reaches the settings file, damaged files |
 | Drawing | Rings, arrows and turn directions, mirrored pictures, the logo fits its box |
@@ -34,6 +45,10 @@ GitHub runs them on Linux, Windows and macOS for every pull request.
 
 ## By hand
 
+* **Version 0.0.2 in the Android 15 emulator, against a stand-in** that speaks two answers of 14 seconds and draws a mark
+  in the wrong place: both answers were played to the end, with subtitles, the exact place was looked up within half a
+  second, and the mark appeared there. The emulator has no loudspeaker, so this says nothing about echo.
+* **Version 0.0.2 in the iOS 26 simulator**: starts, shows the first screen and keeps running.
 * **Browser version in Chromium**, with a video file as the camera and a simulated microphone, against
   the stand-in: first screen, typing a key, camera, marks on moving footage, subtitles, note, settings.
 * **Browser version against Google's real server** with a made-up key: the connection works, the key is
@@ -53,6 +68,17 @@ GitHub runs them on Linux, Windows and macOS for every pull request.
 ## Compiled only
 
 Webcam and sound card access on every desktop system, the keychain, and the window on Windows. The tests do run there.
+
+## With the real Gemini
+
+Two more tests ask Google's servers about the example picture: whether an answer comes to its end, and how far a mark is
+off. They need a key and are left out otherwise. **They have not been run yet.**
+
+```bash
+GEMINI_API_KEY=your-key cargo test -p penlight-gemini --test real -- --ignored --nocapture
+```
+
+They can also run on GitHub: store the key as the secret `GEMINI_API_KEY`, then start *CI* by hand on the *Actions* page.
 
 ## Try it yourself without a key
 
