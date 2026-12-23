@@ -2,9 +2,9 @@
 
 ## Reporting a problem
 
-Please do not describe a security problem in a public issue. Use
-[*Report a vulnerability*](https://github.com/mhammedamazil-hub/Open-livevoice/security/advisories/new) on the *Security* page of this
-repository. If that is not available, open an issue that only asks for a private contact.
+Please do not describe a security problem in a public issue. Open an
+[issue](https://github.com/mhammedamazil-hub/Open-livevoice/issues/new) that only says you have found one and asks for a private contact,
+without any details.
 
 Only the latest release gets fixes.
 

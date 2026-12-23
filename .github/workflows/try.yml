@@ -20,7 +20,9 @@ jobs:
           cargo fmt --all
           git diff -- '*.rs' > /tmp/fmt.txt
           [ ! -s /tmp/fmt.txt ] || ../.github/shot.sh fmt /tmp/fmt.txt
-          cargo metadata --format-version 1 --locked > /dev/null || echo "::error::lock file is out of date"
+          cargo metadata --format-version 1 > /dev/null
+          git diff -U2 -- Cargo.lock > /tmp/lock.txt
+          [ ! -s /tmp/lock.txt ] || ../.github/shot.sh lock /tmp/lock.txt
   ios-run:
     strategy:
       fail-fast: false
@@ -38,6 +40,7 @@ jobs:
           # one processor and no optimisation across crates, to be quick
           [ "$(uname -m)" = arm64 ] && sed -i '' 's/(aarch64-apple-ios-sim x86_64-apple-ios)/(aarch64-apple-ios-sim)/' packaging/apple.sh || sed -i '' 's/(aarch64-apple-ios-sim x86_64-apple-ios)/(x86_64-apple-ios)/' packaging/apple.sh
           export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=1
+          sed -i '' 's/ --locked//' packaging/apple.sh
           ../.github/report.sh packaging/apple.sh ios-simulator
       - name: Start
         run: |

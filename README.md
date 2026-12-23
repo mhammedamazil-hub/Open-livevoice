@@ -46,7 +46,7 @@ This is a first release. Please read this before you rely on it.
 |---|---|---|
 | **Android** | `…-android.apk` | Android 8 or later. 64 and 32 bit ARM, x86-64 |
 | **iPhone, iPad** | `…-ios-unsigned.ipa` | iOS 15 or later. You have to sign it yourself |
-| **iOS simulator** | `…-ios-simulator.zip` | A Mac with Apple silicon and Xcode |
+| **iOS simulator** | `…-ios-simulator.zip` | A Mac with Xcode |
 | **Windows** | `…-windows-x86_64.zip`, `…-windows-aarch64.zip` | Windows 10 or 11, OpenGL 3 |
 | **macOS** | `…-macos-universal.zip` | macOS 11 or later, Apple silicon or Intel |
 | **Linux** | `…-linux-x86_64.tar.gz`, `…-linux-aarch64.tar.gz` | glibc 2.35 (Ubuntu 22.04, Debian 12 or newer), OpenGL 3, ALSA |
