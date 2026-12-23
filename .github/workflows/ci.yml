@@ -87,6 +87,28 @@ jobs:
           echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
       - run: ../.github/report.sh cargo clippy --target aarch64-linux-android -p penlight-ui --lib -- -D warnings
 
+  # Uses a little of the key's daily limit, so only when started by hand. Needs the secret
+  # GEMINI_API_KEY.
+  gemini:
+    name: Real Gemini
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Ask it about a picture
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "::error::The secret GEMINI_API_KEY is not set."; exit 1; fi
+          cargo test -p penlight-gemini --test real -- --ignored --nocapture --test-threads 1 2>&1 |
+            tee /tmp/said || failed=1
+          grep -E "ms:|off by|panicked|test |assert" -A1 /tmp/said | head -9 | sed 's/^/::notice title=Gemini::/' || true
+          exit ${failed:-0}
+
   ios:
     name: iOS (lints)
     runs-on: macos-26-intel
