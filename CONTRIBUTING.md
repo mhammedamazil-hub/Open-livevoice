@@ -5,7 +5,7 @@ Bug reports, tests on real devices and changes are welcome.
 ## The most useful help right now
 
 Version 0.0.1 has not been tried on a real phone, or in a conversation with the real Gemini. A
-[report](https://github.com/mhammedamazil-hub/Open-livevoice/issues/new) about either helps a lot. Please say which device and
+[report](https://github.com/mhammedamazil-hub/Penlight/issues/new) about either helps a lot. Please say which device and
 system version you used, what you did and what happened. **Remove your API key** from screenshots and logs.
 
 ## Changes to the code

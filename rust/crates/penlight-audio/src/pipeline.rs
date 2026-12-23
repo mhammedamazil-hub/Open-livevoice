@@ -11,6 +11,8 @@ pub struct MicChunk {
     pub pcm: Vec<u8>,
     /// dBFS.
     pub level: f32,
+    /// The same before the app's own voice was taken out.
+    pub raw: f32,
 }
 
 /// Turns whatever a microphone delivers into the chunks Gemini expects.
@@ -50,11 +52,12 @@ impl MicPipeline {
         }
         self.resampler.run(&self.mono, &mut self.ready);
         while self.ready.len() >= CHUNK {
+            let raw = loudness(&self.ready[..CHUNK]);
             clean(&mut self.ready[..CHUNK]);
             let level = loudness(&self.ready[..CHUNK]);
             let mut pcm = Vec::with_capacity(CHUNK * 2);
             self.ready.drain(..CHUNK).for_each(|s| push_pcm16(s, &mut pcm));
-            emit(MicChunk { pcm, level });
+            emit(MicChunk { pcm, level, raw });
         }
     }
 }
@@ -88,7 +91,8 @@ mod tests {
         p.feed([0.1; 600].into_iter(), |_| {}, |_| n += 1);
         assert_eq!(n, 0);
         // And what is measured is the cleaned sound.
-        p.feed([0.1; 60].into_iter(), |s| s.fill(0.0), |c| n += usize::from(c.level < -100.0));
+        let silent = |c: MicChunk| n += usize::from(c.level < -100.0 && c.raw > -21.0);
+        p.feed([0.1; 60].into_iter(), |s| s.fill(0.0), silent);
         assert_eq!(n, 1);
     }
 }

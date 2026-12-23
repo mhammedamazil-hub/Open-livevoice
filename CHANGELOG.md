@@ -37,4 +37,4 @@ The first public release.
 - No package is signed by an identified developer. The iOS app has to be signed before it can be installed.
 - The desktop programs do not remove echo. Use headphones.
 
-[0.0.1]: https://github.com/mhammedamazil-hub/Open-livevoice/releases/tag/v0.0.1
+[0.0.1]: https://github.com/mhammedamazil-hub/Penlight/releases/tag/v0.0.1

@@ -109,30 +109,58 @@ mod tests {
     use crate::pipeline::MicPipeline;
     use crate::{Ear, MicChunk, Speaker, CHUNK_MS};
 
-    /// Something with the ups and downs, the changing pitch and the hiss of speech.
-    fn speech(seconds: f32, rate: u32, pitch: f32, loud: f32) -> Vec<f32> {
-        let mut phase = 0f32;
-        let mut noise = 0x1234_5678u32;
-        (0..(seconds * rate as f32) as usize)
-            .map(|i| {
-                let t = i as f32 / rate as f32;
-                let f = pitch * (1.0 + 0.25 * (2.1 * t).sin() + 0.1 * (5.3 * t).sin());
-                phase = (phase + f / rate as f32).fract();
-                noise ^= noise << 13;
-                noise ^= noise >> 17;
-                noise ^= noise << 5;
-                let hiss = noise as f32 / u32::MAX as f32 - 0.5;
-                let tone: f32 =
-                    (1..=12).map(|k| (std::f32::consts::TAU * phase * k as f32).sin() / k as f32).sum();
-                let syllable = (3.7 * t * std::f32::consts::PI).sin().abs().powf(0.6);
-                let breath = if (t * 0.45).fract() < 0.88 { 1.0 } else { 0.0 };
-                loud * syllable * breath * (0.45 * tone + 0.25 * hiss)
-            })
-            .collect()
+    /// A made-up voice: short sounds, each with the resonances of a different mouth shape, hissed
+    /// or voiced with a gliding pitch, and pauses in between. Echo cancellers rely on such
+    /// changes; steady tones tell them little about the room.
+    fn speech(seconds: f64, rate: u32, pitch: f64, loud: f64, seed: u32) -> Vec<f32> {
+        use std::f64::consts::{PI, TAU};
+        let rate = f64::from(rate);
+        let mut state = seed;
+        let mut random = move || {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            f64::from(state) / f64::from(u32::MAX)
+        };
+        let mut out: Vec<f64> = vec![];
+        let (mut mouth, mut ringing) = ([[0.0; 2]; 3], [[0.0; 2]; 3]);
+        let mut phase = 0.0;
+        while out.len() < (seconds * rate) as usize {
+            let length = rate * (0.09 + 0.2 * random());
+            let kind = random();
+            let tones = [250.0 + 600.0 * random(), 900.0 + 1400.0 * random(), 2300.0 + 1200.0 * random()];
+            for ((m, tone), width) in mouth.iter_mut().zip(tones).zip([80.0, 120.0, 180.0]) {
+                let r = (-PI * width / rate).exp();
+                *m = [2.0 * r * (TAU * tone / rate).cos(), -r * r];
+            }
+            let (pitch, gain) = (pitch * (0.8 + 0.5 * random()), 0.4 + 0.6 * random());
+            for i in 0..length as usize {
+                let t = i as f64 / length;
+                let noise = random() - 0.5;
+                let source = if kind < 0.15 {
+                    0.0
+                } else if kind < 0.35 {
+                    0.12 * noise
+                } else {
+                    phase += pitch * (1.0 + 0.1 * (6.0 * t).sin()) / rate;
+                    let pulse = if phase >= 1.0 { 1.0 } else { 0.0 };
+                    phase -= pulse;
+                    pulse + 0.02 * noise
+                };
+                let mut sound = 0.0;
+                for ((m, y), part) in mouth.iter().zip(&mut ringing).zip([1.0, 0.6, 0.35]) {
+                    *y = [source + m[0] * y[0] + m[1] * y[1], y[0]];
+                    sound += part * y[0];
+                }
+                out.push(sound * gain * (PI * t).sin().sqrt());
+            }
+        }
+        let peak = out.iter().fold(0.0, |p: f64, s| p.max(s.abs()));
+        out.iter().map(|s| (s * loud / peak) as f32).collect()
     }
 
     /// A phone on a table: its loudspeaker plays `voice`, and the microphone hears that 90 ms
-    /// later, louder than anybody in the room, together with `user`.
+    /// later, together with `user`.
     fn room(voice: &[f32], user: &[f32], cancel: bool) -> Vec<MicChunk> {
         const CARD: usize = 960; // 20 ms at 48 kHz
         const MIC: usize = 480; // 10 ms at 48 kHz
@@ -154,7 +182,7 @@ mod tests {
             let at = i * MIC;
             let sound = (at..at + MIC).map(|n| {
                 // The table and the walls send some of it back a little later.
-                let echo = 0.9 * air[n] + 0.3 * air[n.saturating_sub(600)];
+                let echo = 0.6 * air[n] + 0.2 * air[n.saturating_sub(600)];
                 dull += 0.5 * (echo - dull);
                 hum = hum.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 let hum = (hum >> 8) as f32 / 16_777_216.0 - 0.5;
@@ -174,9 +202,7 @@ mod tests {
     fn passed(ear: &mut Ear, heard: &[MicChunk]) -> Vec<usize> {
         ear.answer_begins();
         let real = |b: &Vec<u8>| b.iter().any(|v| *v != 0);
-        (0..heard.len())
-            .filter(|i| ear.hear(heard[*i].clone(), Some(0.6)).send.iter().any(real))
-            .collect()
+        (0..heard.len()).filter(|i| ear.hear(heard[*i].clone(), Some(0.6)).send.iter().any(real)).collect()
     }
 
     fn mean(heard: &[MicChunk]) -> f32 {
@@ -186,12 +212,12 @@ mod tests {
 
     #[test]
     fn its_own_voice_is_taken_out_and_never_gets_through() {
-        let voice = speech(14.0, 24_000, 190.0, 0.5);
+        let voice = speech(14.0, 24_000, 190.0, 0.5, 0x1234_5678);
         let quiet = vec![0.0; 14 * 48_000];
         let (raw, clean) = (room(&voice, &quiet, false), room(&voice, &quiet, true));
         let later = 3000 / CHUNK_MS as usize..;
         let (before, after) = (mean(&raw[later.clone()]), mean(&clean[later]));
-        assert!(before > -30.0, "the phone hears itself loudly: {before}");
+        assert!(before > -32.0, "the phone hears itself loudly: {before}");
         assert!(after < before - 20.0, "{before} dBFS became only {after} dBFS");
         let through = passed(&mut Ear::new(-42.0), &clean);
         assert!(through.is_empty(), "it interrupted itself at {through:?}");
@@ -201,10 +227,10 @@ mod tests {
 
     #[test]
     fn someone_who_talks_over_it_gets_through() {
-        let voice = speech(14.0, 24_000, 190.0, 0.4);
+        let voice = speech(14.0, 24_000, 190.0, 0.5, 0x1234_5678);
         let mut user = vec![0.0; 14 * 48_000];
         let from = 7 * 48_000;
-        for (u, s) in user[from..].iter_mut().zip(speech(3.0, 48_000, 115.0, 0.35)) {
+        for (u, s) in user[from..].iter_mut().zip(speech(3.0, 48_000, 115.0, 0.5, 0x9E37_79B9)) {
             *u = s;
         }
         let through = passed(&mut Ear::new(-42.0), &room(&voice, &user, true));

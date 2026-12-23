@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not describe a security problem in a public issue. Open an
-[issue](https://github.com/mhammedamazil-hub/Open-livevoice/issues/new) that only says you have found one and asks for a private contact,
+[issue](https://github.com/mhammedamazil-hub/Penlight/issues/new) that only says you have found one and asks for a private contact,
 without any details.
 
 Only the latest release gets fixes.

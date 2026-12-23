@@ -402,7 +402,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_answer_is_finished_before_the_connection_changes() {
-        let words = |t: &str| text(&format!(r#"{{"serverContent":{{"outputTranscription":{{"text":"{t}"}}}}}}"#));
+        let words =
+            |t: &str| text(&format!(r#"{{"serverContent":{{"outputTranscription":{{"text":"{t}"}}}}}}"#));
         let goaway = || text(r#"{"goAway":{"timeLeft":"50s"}}"#);
         let done = text(r#"{"serverContent":{"turnComplete":true}}"#);
         let mut b = bench(vec![

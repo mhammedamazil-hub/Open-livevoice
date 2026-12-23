@@ -14,7 +14,7 @@ Windows, macOS, Android, iPhone and iPad, and in the browser as WebAssembly.
 
 ![The first screen: a camera picture with one bright pool of light, and a barrel for the key](rust/docs/first-screen.jpg)
 
-**[Download the latest release](https://github.com/mhammedamazil-hub/Open-livevoice/releases/latest)**
+**[Download the latest release](https://github.com/mhammedamazil-hub/Penlight/releases/latest)**
 
 ## What it does
 
@@ -58,7 +58,7 @@ How the systems differ: [rust/docs/PLATFORMS.md](rust/docs/PLATFORMS.md).
 ## Install
 
 Take the file for your system from the
-[releases](https://github.com/mhammedamazil-hub/Open-livevoice/releases/latest). `SHA256SUMS.txt` has the checksums.
+[releases](https://github.com/mhammedamazil-hub/Penlight/releases/latest). `SHA256SUMS.txt` has the checksums.
 
 **Android.** Open the `.apk` on the phone and allow your browser or file manager to install apps. The app is
 signed with a key made for that one build, so uninstall the old version before you install a new one.
@@ -126,8 +126,8 @@ sudo apt install pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l
 ### Run it on a computer
 
 ```bash
-git clone https://github.com/mhammedamazil-hub/Open-livevoice.git
-cd Open-livevoice/rust
+git clone https://github.com/mhammedamazil-hub/Penlight.git
+cd Penlight/rust
 cargo run --release -p penlight-ui
 ```
 
