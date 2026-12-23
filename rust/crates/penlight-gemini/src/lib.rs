@@ -3,7 +3,7 @@
 //! * [`protocol`] - the Live API's JSON messages.
 //! * [`tools`]    - what the live model may call, and how it is told to behave.
 //! * [`live`]     - the session: setup, streaming, resuming after a drop.
-//! * [`helper`]   - the second model, over plain HTTPS.
+//! * [`helper`]   - the models that help it, over plain HTTPS.
 //! * `socket`     - the WebSocket itself, native or in the browser.
 
 pub mod helper;
@@ -17,7 +17,7 @@ mod socket;
 mod socket;
 pub mod tools;
 
-pub use helper::{Helper, Insight};
+pub use helper::{Helper, Insight, Wanted};
 pub use live::{run, Control, End, Inputs, Retry, SessionEvent};
 pub use protocol::{ServerEvent, SetupOptions, ToolCall};
 pub use socket::GeminiSocket;

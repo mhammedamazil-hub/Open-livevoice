@@ -1,5 +1,5 @@
-//! The second model. It does two jobs for the live one: it answers hard questions about a sharp
-//! photo, and it finds the exact place of things the live model wants to mark.
+//! The models that help the live one, over plain HTTPS. One answers hard questions about a sharp
+//! photo. The other, a quick one, finds the exact place of what the live model wants to mark.
 
 use crate::{tools, Endpoints};
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
@@ -8,13 +8,14 @@ use penlight_rt::timeout;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-const LOCATE_LIMIT: Duration = Duration::from_secs(12);
+const LOCATE_LIMIT: Duration = Duration::from_secs(8);
 const THINK_LIMIT: Duration = Duration::from_secs(50);
 
 const LOCATE: &str = "\
 Find each listed thing in the picture. For each id give box_2d as [ymin, xmin, ymax, xmax], whole \
-numbers from 0 to 1000, tight around the visible part of that one thing. If it is not in the picture, \
-set found to false. Do not guess.";
+numbers from 0 to 1000, tight around the visible part of that one thing. near is a rough guess at its \
+[y, x] and often well off: use it only to tell things apart that look alike. If the thing is not in \
+the picture, set found to false. Do not guess.";
 
 const THINK: &str = "\
 You are the careful second opinion behind a spoken assistant that looks through a camera. Study the \
@@ -36,6 +37,15 @@ pub struct Insight {
     pub written: String,
     /// Raw marks, in the same form the live model uses.
     pub marks: Value,
+}
+
+/// Something to be found in a picture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wanted {
+    pub id: u32,
+    pub thing: String,
+    /// `[y, x]` from 0 to 1000, roughly.
+    pub near: Option<[u32; 2]>,
 }
 
 #[derive(Clone)]
@@ -128,8 +138,7 @@ impl Helper {
     }
 
     /// Exact boxes for things described in words: `(id, [ymin, xmin, ymax, xmax])`.
-    pub async fn locate(&self, jpeg: &[u8], wanted: &[(u32, String)]) -> Result<Vec<(u32, Value)>> {
-        let list: Vec<Value> = wanted.iter().map(|(id, t)| json!({ "id": id, "thing": t })).collect();
+    pub async fn locate(&self, jpeg: &[u8], wanted: &[Wanted]) -> Result<Vec<(u32, Value)>> {
         let schema = json!({ "type": "ARRAY", "items": {
             "type": "OBJECT",
             "properties": {
@@ -139,8 +148,8 @@ impl Helper {
             },
             "required": ["id", "found"]
         }});
-        let parts = vec![image(jpeg), json!({ "text": Value::from(list).to_string() })];
-        let answer = self.ask(LOCATE, parts, schema, "low", LOCATE_LIMIT).await?;
+        let parts = vec![image(jpeg), json!({ "text": wish_list(wanted) })];
+        let answer = self.ask(LOCATE, parts, schema, "minimal", LOCATE_LIMIT).await?;
         Ok(read_places(&answer))
     }
 
@@ -162,6 +171,14 @@ impl Helper {
         let v = self.ask(&system, parts, schema, "medium", THINK_LIMIT).await?;
         read_insight(&v)
     }
+}
+
+fn wish_list(wanted: &[Wanted]) -> String {
+    let one = |w: &Wanted| match w.near {
+        Some(near) => json!({ "id": w.id, "thing": w.thing, "near": near }),
+        None => json!({ "id": w.id, "thing": w.thing }),
+    };
+    Value::from(wanted.iter().map(one).collect::<Vec<_>>()).to_string()
 }
 
 fn read_places(v: &Value) -> Vec<(u32, Value)> {
@@ -219,6 +236,15 @@ mod tests {
         assert_eq!((i.answer.as_str(), i.written.as_str()), ("42", "6 x 7"));
         assert!(read_answer(b"{}").is_err());
         assert!(read_insight(&json!({ "answer": "" })).is_err());
+    }
+
+    #[test]
+    fn asks_for_things_by_name_with_a_rough_place() {
+        let w = |id, near| Wanted { id, thing: "left tap".into(), near };
+        let text = wish_list(&[w(3, Some([200, 740])), w(4, None)]);
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v[0], json!({ "id": 3, "thing": "left tap", "near": [200, 740] }));
+        assert_eq!(v[1], json!({ "id": 4, "thing": "left tap" }));
     }
 
     #[test]

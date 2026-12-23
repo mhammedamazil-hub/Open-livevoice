@@ -26,12 +26,20 @@ fn broken(d: Device) -> impl Fn(JsValue) -> Error {
     }
 }
 
+/// A small cushion before a sentence starts, so an uneven network does not chop it up. Grows when
+/// that was not enough.
+const CUSHION_S: f64 = 0.12;
+const LARGEST_CUSHION_S: f64 = 0.72;
+
 #[derive(Default)]
 struct Out {
     ctx: Option<AudioContext>,
     meter: Option<AnalyserNode>,
     /// When the audio queued so far ends, on the context's clock.
     ends: f64,
+    cushion: f64,
+    /// An answer has begun, and nobody has said yet that it is over.
+    answering: bool,
     playing: VecDeque<(f64, AudioBufferSourceNode)>,
     scope: Vec<f32>,
 }
@@ -48,8 +56,13 @@ impl Speaker {
             return;
         }
         let now = ctx.current_time();
-        // A small cushion before a sentence starts, so an uneven network does not chop it up.
-        let start = if o.ends < now + 0.01 { now + 0.08 } else { o.ends };
+        let dry = o.ends < now + 0.01;
+        if dry && o.answering {
+            o.cushion = (o.cushion * 2.0).min(LARGEST_CUSHION_S);
+        }
+        o.cushion = o.cushion.max(CUSHION_S);
+        o.answering = true;
+        let start = if dry { now + o.cushion } else { o.ends };
         let play = || -> std::result::Result<AudioBufferSourceNode, JsValue> {
             let buffer = ctx.create_buffer(1, samples.len() as u32, rate as f32)?;
             buffer.copy_to_channel(&samples, 0)?;
@@ -69,6 +82,13 @@ impl Speaker {
         }
     }
 
+    /// The answer is over and has been heard. What comes next is a new one.
+    pub fn rest(&self) {
+        let mut o = self.0.borrow_mut();
+        o.answering = false;
+        o.cushion *= 0.75;
+    }
+
     #[allow(deprecated)] // `stop` is only marked deprecated on the wrong interface
     pub fn flush(&self) {
         let mut o = self.0.borrow_mut();
@@ -76,6 +96,7 @@ impl Speaker {
             let _ = s.stop();
         }
         o.ends = 0.0;
+        o.answering = false;
     }
 
     pub fn left_ms(&self) -> u32 {
@@ -165,7 +186,9 @@ impl Audio {
         let mut pipeline = MicPipeline::new(ctx.sample_rate() as u32, 1);
         let on_sound = Closure::<dyn FnMut(AudioProcessingEvent)>::new(move |e: AudioProcessingEvent| {
             if let Ok(samples) = e.input_buffer().and_then(|b| b.get_channel_data(0)) {
-                pipeline.feed(samples.into_iter(), |c| {
+                // The browser has already taken the echo out.
+                let nothing = |_: &mut [f32]| {};
+                pipeline.feed(samples.into_iter(), nothing, |c| {
                     let _ = sink.try_send(c);
                 });
             }
@@ -204,9 +227,5 @@ impl Audio {
     /// Browsers let the user pick devices themselves.
     pub async fn devices(&self) -> (Vec<String>, Vec<String>) {
         (vec![], vec![])
-    }
-
-    pub fn hears_itself(&self) -> bool {
-        false
     }
 }

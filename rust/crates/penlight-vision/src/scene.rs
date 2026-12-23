@@ -36,6 +36,8 @@ struct Anchor {
     trust: f32,
     born_ms: u64,
     settled_from: Option<(u64, Area)>,
+    /// Not shown yet: its exact place is being looked up since then.
+    held_since: Option<u64>,
     patch: Option<Patch>,
 }
 
@@ -87,6 +89,21 @@ fn neighbours(points: &[(u32, P2)], area: &Area) -> Vec<(u32, P2)> {
     near.sort_by(|a, b| a.1.dist(c).total_cmp(&b.1.dist(c)));
     near.truncate(26);
     near
+}
+
+/// Moves an arrow so that the end at the object touches it. Length and direction stay.
+fn aim(points: &mut [P2], was: &Area, is: &Area) {
+    let (tail, tip) = match points {
+        [a, .., b] => (*a, *b),
+        _ => return,
+    };
+    // Without a box of its own, the arrow's area is just what the arrow covers.
+    let about = if was.contains(tail) && was.contains(tip) { is.center() } else { was.center() };
+    // Usually it points at the object. "Pull it this way" starts there instead.
+    let (near, far) = if tip.dist(about) <= tail.dist(about) { (tip, tail) } else { (tail, tip) };
+    // Things seldom fill the corners of their box.
+    let touch = is.center().lerp(is.edge(far - near), 0.8);
+    points.iter_mut().for_each(|p| *p = *p + (touch - near));
 }
 
 impl Anchor {
@@ -262,6 +279,7 @@ impl Scene {
                 trust: 1.0,
                 born_ms: now_ms,
                 settled_from: None,
+                held_since: None,
             };
             if let Some(img) = &self.prev {
                 anchor.follow(&self.tracks, Some(&Sim2::IDENTITY), img.base(), true);
@@ -274,17 +292,60 @@ impl Scene {
         ids
     }
 
-    /// Moves an existing mark to a better position, given in the same picture it came from.
-    pub fn settle(&mut self, id: u32, area: Area, now_ms: u64) {
-        let Some(a) = self.anchors.iter_mut().find(|a| a.id == id) else { return };
-        let old = a.mark.area;
-        let (from, to) = (old.center(), area.center());
-        // An arrow keeps its tail and moves its tip.
-        if let Some(tip) = a.mark.points.last_mut() {
-            *tip = *tip + (to - from);
+    /// Keeps new marks off the screen while their exact place is being looked up.
+    pub fn hold(&mut self, ids: &[u32], now_ms: u64) {
+        for a in self.anchors.iter_mut().filter(|a| ids.contains(&a.id)) {
+            a.held_since = Some(now_ms);
         }
+    }
+
+    /// Shows these marks where they are, exact or not.
+    pub fn reveal(&mut self, ids: &[u32], now_ms: u64) {
+        for a in self.anchors.iter_mut().filter(|a| ids.contains(&a.id) && a.held_since.is_some()) {
+            a.held_since = None;
+            a.born_ms = now_ms;
+        }
+    }
+
+    /// Shows every mark that has been held back for longer than `patience`.
+    pub fn reveal_late(&mut self, now_ms: u64, patience: u64) {
+        let late = |a: &&Anchor| a.held_since.is_some_and(|t| t + patience <= now_ms);
+        let ids: Vec<u32> = self.anchors.iter().filter(late).map(|a| a.id).collect();
+        if !ids.is_empty() {
+            self.reveal(&ids, now_ms);
+        }
+    }
+
+    /// Where a mark would be in picture `key`.
+    pub fn seen_in(&self, id: u32, key: u64) -> Option<P2> {
+        let a = self.anchors.iter().find(|a| a.id == id)?;
+        let k = self.keys.iter().find(|k| k.id == key)?;
+        Some(k.to_now.inverse().apply(a.to_now.apply(a.mark.area.center())))
+    }
+
+    /// Moves a mark to its exact place, given in picture `key`, and ties it to what is there.
+    pub fn settle(&mut self, key: u64, id: u32, area: Area, now_ms: u64) {
+        let Some(k) = self.keys.iter().find(|k| k.id == key) else {
+            return self.reveal(&[id], now_ms);
+        };
+        let Some(a) = self.anchors.iter_mut().find(|a| a.id == id) else { return };
+        let carry = a.to_now.then(&k.to_now.inverse());
+        let old = a.mark.area.moved(&carry);
+        a.mark.points.iter_mut().for_each(|p| *p = carry.apply(*p));
+        aim(&mut a.mark.points, &old, &area);
         a.mark.area = area;
-        a.settled_from = Some((now_ms, old));
+        a.refs = neighbours(&k.points, &area);
+        a.patch = Patch::cut(&k.image, &area);
+        a.to_now = k.to_now;
+        if let Some(img) = &self.prev {
+            a.follow(&self.tracks, Some(&Sim2::IDENTITY), img.base(), true);
+        }
+        a.trust = 1.0;
+        if a.held_since.take().is_some() {
+            a.born_ms = now_ms;
+        } else {
+            a.settled_from = Some((now_ms, old));
+        }
     }
 
     pub fn clear(&mut self) {
@@ -298,6 +359,7 @@ impl Scene {
     pub fn placed(&self) -> Vec<Placed> {
         self.anchors
             .iter()
+            .filter(|a| a.held_since.is_none())
             .map(|a| Placed {
                 id: a.id,
                 mark: a.mark.clone(),
@@ -467,19 +529,82 @@ mod tests {
         assert_eq!(s.placed()[0].trust, 0.0);
     }
 
+    fn arrow(from: P2, to: P2, area: Area) -> Mark {
+        Mark { kind: MarkKind::Arrow, points: vec![from, to], area, ..ring(to) }
+    }
+
     #[test]
-    fn settling_moves_the_tip_and_keeps_limits() {
+    fn a_corrected_mark_holds_on_to_the_object_it_is_on_now() {
+        let mut s = Scene::new();
+        let (wrong, right) = (P2::new(0.45, 0.6), P2::new(1.0, 0.4));
+        s.on_frame(view(&Sim2::IDENTITY, 1.0));
+        let old = s.remember(0);
+        let mut m = Sim2::IDENTITY;
+        let mut pan = |s: &mut Scene, frames: u32| {
+            for _ in 0..frames {
+                m = m.then(&Sim2::shift(P2::new(-0.004, 0.002)));
+                s.on_frame(view(&m, 1.0));
+            }
+            m
+        };
+        pan(&mut s, 15);
+        let id = s.place(Some(old), vec![ring(wrong)], false, 600)[0];
+        // The exact place is looked up in a newer picture and arrives later still.
+        let then = pan(&mut s, 5);
+        let photo = s.remember(800);
+        let hint = s.seen_in(id, photo).unwrap();
+        assert!(hint.dist(then.apply(wrong)) * (H as f32) < 1.5, "{hint:?}");
+        pan(&mut s, 20);
+        s.settle(photo, id, Area::around(then.apply(right), 0.06), 1600);
+        let now = pan(&mut s, 20);
+        let p = &s.placed()[0];
+        let miss = p.pose.apply(p.mark.area.center()).dist(now.apply(right)) * H as f32;
+        assert!(miss < 1.5, "{miss}");
+        let (_, from) = p.settled_from.unwrap();
+        assert!(from.center().dist(then.apply(wrong)) * (H as f32) < 1.5, "it moves over from where it was");
+    }
+
+    #[test]
+    fn a_held_mark_appears_when_its_place_is_known_or_when_that_takes_too_long() {
         let mut s = Scene::new();
         s.on_frame(view(&Sim2::IDENTITY, 1.0));
-        let mut arrow = ring(P2::new(0.5, 0.5));
-        arrow.kind = MarkKind::Arrow;
-        arrow.points = vec![P2::new(0.8, 0.8), P2::new(0.5, 0.5)];
-        let id = s.place(None, vec![arrow], false, 0)[0];
-        s.settle(id, Area::around(P2::new(0.6, 0.5), 0.05), 10);
-        let p = &s.placed()[0];
-        assert_eq!(p.mark.points[0], P2::new(0.8, 0.8));
-        assert!((p.mark.points[1].x - 0.6).abs() < 1e-5);
-        assert!(p.settled_from.is_some());
+        let key = s.remember(0);
+        let ids = s.place(Some(key), vec![ring(P2::new(0.5, 0.5)), ring(P2::new(0.9, 0.5))], false, 0);
+        s.hold(&ids, 0);
+        assert_eq!((s.placed().len(), s.marks()), (0, 2));
+        s.settle(key, ids[0], Area::around(P2::new(0.6, 0.5), 0.05), 700);
+        let p = s.placed();
+        assert_eq!((p.len(), p[0].born_ms, p[0].settled_from), (1, 700, None));
+        s.reveal_late(1000, 1500);
+        assert_eq!(s.placed().len(), 1);
+        s.reveal_late(1500, 1500);
+        assert_eq!((s.placed().len(), s.placed()[1].born_ms), (2, 1500));
+    }
+
+    #[test]
+    fn arrows_keep_their_direction_and_touch_the_object() {
+        let mut s = Scene::new();
+        s.on_frame(view(&Sim2::IDENTITY, 1.0));
+        let key = s.remember(0);
+        let was = Area::around(P2::new(0.5, 0.5), 0.05);
+        let at = arrow(P2::new(0.5, 0.9), P2::new(0.5, 0.56), was);
+        let away = arrow(P2::new(0.5, 0.5), P2::new(0.5, 0.2), was);
+        let ids = s.place(Some(key), vec![at, away], false, 0);
+        for id in ids {
+            s.settle(key, id, Area::around(P2::new(0.7, 0.5), 0.1), 10);
+        }
+        let p = s.placed();
+        let near = |a: P2, b: P2| assert!(a.dist(b) < 1e-3, "{a:?} instead of {b:?}");
+        near(p[0].mark.points[1], P2::new(0.7, 0.58));
+        near(p[0].mark.points[0], P2::new(0.7, 0.92));
+        near(p[1].mark.points[0], P2::new(0.7, 0.42));
+        near(p[1].mark.points[1], P2::new(0.7, 0.12));
+    }
+
+    #[test]
+    fn old_marks_make_room_and_turning_the_phone_starts_over() {
+        let mut s = Scene::new();
+        s.on_frame(view(&Sim2::IDENTITY, 1.0));
         for _ in 0..20 {
             s.place(None, vec![ring(P2::new(0.5, 0.5))], true, 0);
         }

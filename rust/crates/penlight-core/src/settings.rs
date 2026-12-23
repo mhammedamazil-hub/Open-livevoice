@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 pub const LIVE_MODEL: &str = "gemini-live-1";
 /// Used once, automatically, when a key has no access to [`LIVE_MODEL`]. Same protocol.
 pub const FALLBACK_LIVE_MODEL: &str = "gemini-4-live";
-/// The second model: slower, better at reading, reasoning and exact positions. Also free.
+/// The second model: slower, better at reading and reasoning. Also free.
 pub const HELPER_MODEL: &str = "gemini-4-hydrogen";
+/// Finds the exact place of what gets marked. Quick, and its free limits are generous.
+pub const LOCATE_MODEL: &str = "gemini-3.5-flash-lite";
 
 /// `None` in the settings keeps the model's own default voice.
 pub const VOICES: &[&str] = &["Puck", "Kore", "Charon", "Aoede", "Fenrir", "Zephyr"];
@@ -25,6 +27,7 @@ pub enum Mirror {
 pub struct Settings {
     pub live_model: String,
     pub helper_model: String,
+    pub locate_model: String,
     /// The AI may draw on the picture.
     pub drawing: bool,
     /// The AI may hand hard questions to the second model.
@@ -38,7 +41,7 @@ pub struct Settings {
     /// Longest side of the pictures sent to the Live API, in pixels.
     pub upload_edge: u32,
     pub upload_quality: u8,
-    /// Level at which local barge-in reacts, in dBFS.
+    /// From this level on a sound may be speech, in dBFS.
     pub voice_threshold_db: f32,
 }
 
@@ -47,6 +50,7 @@ impl Default for Settings {
         Self {
             live_model: LIVE_MODEL.into(),
             helper_model: HELPER_MODEL.into(),
+            locate_model: LOCATE_MODEL.into(),
             drawing: false,
             helper: false,
             subtitles: true,
@@ -71,6 +75,7 @@ impl Settings {
         };
         clean(&mut self.live_model, LIVE_MODEL);
         clean(&mut self.helper_model, HELPER_MODEL);
+        clean(&mut self.locate_model, LOCATE_MODEL);
         self.upload_edge = self.upload_edge.clamp(320, 1280);
         self.upload_quality = self.upload_quality.clamp(30, 92);
         self.voice_threshold_db = self.voice_threshold_db.clamp(-65.0, -20.0);
@@ -97,13 +102,14 @@ mod tests {
         let s = Settings {
             live_model: "  models/gemini-live-1 ".into(),
             helper_model: " ".into(),
+            locate_model: String::new(),
             upload_edge: 9000,
             upload_quality: 1,
             ..Settings::default()
         }
         .tidy();
         assert_eq!(s.live_model, "gemini-live-1");
-        assert_eq!(s.helper_model, HELPER_MODEL);
+        assert_eq!((s.helper_model.as_str(), s.locate_model.as_str()), (HELPER_MODEL, LOCATE_MODEL));
         assert_eq!((s.upload_edge, s.upload_quality), (1280, 30));
     }
 }

@@ -38,7 +38,7 @@ pub struct PenlightApp {
     pub(crate) pasted: Arc<Mutex<Option<String>>>,
     pub(crate) settings_open: bool,
     pub(crate) changing_key: bool,
-    pub(crate) model_names: Option<(String, String)>,
+    pub(crate) model_names: Option<[String; 3]>,
     devices_listed: bool,
     /// Where controls and messages were painted last, so that labels keep clear of them.
     occupied: Vec<Rect>,

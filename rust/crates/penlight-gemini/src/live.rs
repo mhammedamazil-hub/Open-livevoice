@@ -3,13 +3,20 @@
 
 use crate::protocol::{self, ServerEvent, SetupOptions};
 use penlight_core::{Error, Picture, Result};
-use penlight_rt::{sleep, timeout, MaybeSend};
-use std::future::Future;
+use penlight_rt::{sleep, timeout, Instant, MaybeSend};
+use std::future::{pending, Future};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 
 const HANDSHAKE: Duration = Duration::from_secs(15);
+/// More than this waiting to go out, in bytes, and the next picture is skipped. Sound must not
+/// have to queue behind pictures on a slow connection.
+const PICTURE_BACKLOG: usize = 48_000;
+/// More than this, and sound is skipped too: about ten seconds behind.
+const SOUND_BACKLOG: usize = 450_000;
+/// When the server wants to hang up, let an answer finish for this long.
+const FAREWELL: Duration = Duration::from_secs(12);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Incoming {
@@ -17,15 +24,16 @@ pub enum Incoming {
     Closed { code: u16, reason: String },
 }
 
-/// A two-way message pipe. `recv` must be safe to cancel.
+/// A two-way message pipe. `recv` must be safe to cancel, and `send` must not wait for the
+/// network: while it did, no speech would come in.
 pub trait Socket: MaybeSend {
     fn send(&mut self, message: String) -> impl Future<Output = Result<()>> + MaybeSend;
     /// `None` when the pipe ended without saying why.
     fn recv(&mut self) -> impl Future<Output = Option<Result<Incoming>>> + MaybeSend;
     fn close(&mut self) -> impl Future<Output = ()> + MaybeSend;
-    /// Too much is waiting to go out: skip pictures until it clears.
-    fn congested(&self) -> bool {
-        false
+    /// Bytes accepted by `send` that have not gone out yet.
+    fn waiting(&self) -> usize {
+        0
     }
 }
 
@@ -118,13 +126,28 @@ async fn connect<D: Dial>(dial: &D, setup: String) -> Result<D::Socket> {
     }
 }
 
+/// The server closes every connection after a while. The conversation goes on over a new one.
+async fn move_on<S: Socket>(s: &mut S) -> Leave {
+    s.close().await;
+    Leave::Retry(Error::Closed("server is moving on".into()))
+}
+
 async fn stream<S: Socket>(
     s: &mut S,
     inputs: &mut Inputs,
     events: &mpsc::Sender<SessionEvent>,
     handle: &mut Option<String>,
 ) -> Leave {
+    // The model is in the middle of an answer.
+    let mut answering = false;
+    let mut leave_by: Option<Instant> = None;
     loop {
+        let farewell = async move {
+            match leave_by {
+                Some(t) => sleep(t.saturating_duration_since(Instant::now())).await,
+                None => pending().await,
+            }
+        };
         let sent = tokio::select! {
             c = inputs.control.recv() => match c {
                 None | Some(Control::Close) => {
@@ -133,14 +156,21 @@ async fn stream<S: Socket>(
                 }
                 Some(Control::Send(m)) => s.send(m).await,
             },
-            Some(pcm) = inputs.audio.recv() => s.send(protocol::audio(&pcm)).await,
+            Some(pcm) = inputs.audio.recv() => {
+                if s.waiting() < SOUND_BACKLOG {
+                    s.send(protocol::audio(&pcm)).await
+                } else {
+                    Ok(())
+                }
+            }
             Ok(()) = inputs.pictures.changed() => {
                 let newest = inputs.pictures.borrow_and_update().clone();
                 match newest {
-                    Some(p) if !s.congested() => s.send(protocol::picture(&p.jpeg)).await,
+                    Some(p) if s.waiting() < PICTURE_BACKLOG => s.send(protocol::picture(&p.jpeg)).await,
                     _ => Ok(()),
                 }
             }
+            () = farewell => return move_on(s).await,
             m = s.recv() => match m {
                 None => return Leave::Retry(Error::Closed("connection dropped".into())),
                 Some(Err(e)) => return leave(e),
@@ -156,21 +186,26 @@ async fn stream<S: Socket>(
                         tracing::warn!("{e}");
                         vec![]
                     });
-                    let mut leaving = false;
                     for e in read {
                         match &e {
-                            ServerEvent::Handle(h) => *handle = Some(h.clone()),
-                            ServerEvent::Leaving => leaving = true,
-                            _ => {
-                                if events.send(SessionEvent::Server(e)).await.is_err() {
-                                    return Leave::Nobody;
-                                }
+                            ServerEvent::Handle(h) => {
+                                *handle = Some(h.clone());
+                                continue;
                             }
+                            ServerEvent::Leaving => {
+                                leave_by = Some(Instant::now() + FAREWELL);
+                                continue;
+                            }
+                            ServerEvent::Audio { .. } | ServerEvent::Said(_) => answering = true,
+                            ServerEvent::TurnDone | ServerEvent::Interrupted => answering = false,
+                            _ => {}
+                        }
+                        if events.send(SessionEvent::Server(e)).await.is_err() {
+                            return Leave::Nobody;
                         }
                     }
-                    if leaving {
-                        s.close().await;
-                        return Leave::Retry(Error::Closed("server is moving on".into()));
+                    if leave_by.is_some() && !answering {
+                        return move_on(s).await;
                     }
                     Ok(())
                 }
@@ -363,6 +398,30 @@ mod tests {
         assert!(!s[0].contains("handle"));
         assert!(s[1].contains("\"handle\":\"H1\""));
         assert!(s[2].contains("\"handle\":\"H2\""));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_is_finished_before_the_connection_changes() {
+        let words = |t: &str| text(&format!(r#"{{"serverContent":{{"outputTranscription":{{"text":"{t}"}}}}}}"#));
+        let goaway = || text(r#"{"goAway":{"timeLeft":"50s"}}"#);
+        let done = text(r#"{"serverContent":{"turnComplete":true}}"#);
+        let mut b = bench(vec![
+            Ok(vec![text(READY), words("I see"), goaway(), words(" a cup."), done, words("lost")]),
+            // This one never says that it has finished.
+            Ok(vec![text(READY), words("And"), goaway()]),
+            Ok(vec![text(READY)]),
+        ]);
+        let mut seen = vec![];
+        while seen.last() != Some(&"live") || seen.iter().filter(|s| **s == "live").count() < 3 {
+            seen.push(match b.next().await {
+                SessionEvent::Live => "live",
+                SessionEvent::Reconnecting(_) => "again",
+                SessionEvent::Server(ServerEvent::Said(_)) => "said",
+                SessionEvent::Server(ServerEvent::TurnDone) => "done",
+                e => panic!("{e:?}"),
+            });
+        }
+        assert_eq!(seen, ["live", "said", "said", "done", "again", "live", "said", "again", "live"]);
     }
 
     #[tokio::test(start_paused = true)]

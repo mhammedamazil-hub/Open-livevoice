@@ -29,7 +29,11 @@ impl SetupOptions {
             "generationConfig": generation,
             "systemInstruction": { "parts": [{ "text": self.instruction }] },
             "tools": self.tools,
-            "realtimeInputConfig": { "activityHandling": "START_OF_ACTIVITY_INTERRUPTS" },
+            "realtimeInputConfig": {
+                "activityHandling": "START_OF_ACTIVITY_INTERRUPTS",
+                // A cough, a door or a voice in the next room should not stop it in mid-sentence.
+                "automaticActivityDetection": { "startOfSpeechSensitivity": "START_SENSITIVITY_LOW" },
+            },
             // Without compression a session with video ends after two minutes.
             "contextWindowCompression": { "slidingWindow": {} },
             "sessionResumption": resumption,
@@ -97,6 +101,8 @@ pub enum ServerEvent {
     Heard(String),
     Said(String),
     Interrupted,
+    /// Nothing more will come in this answer. Most of it has yet to be heard.
+    AllSaid,
     TurnDone,
     Tools(Vec<ToolCall>),
     /// The server is about to hang up; reconnect with the latest handle.
@@ -137,6 +143,9 @@ pub fn read(message: &str) -> Result<Vec<ServerEvent>> {
         }
         if let Some(t) = words("outputTranscription") {
             out.push(ServerEvent::Said(t.to_owned()));
+        }
+        if flag("generationComplete") {
+            out.push(ServerEvent::AllSaid);
         }
         if flag("turnComplete") {
             out.push(ServerEvent::TurnDone);
@@ -208,6 +217,8 @@ mod tests {
         assert_eq!(s["sessionResumption"]["handle"], "h-1");
         assert!(s["contextWindowCompression"]["slidingWindow"].is_object());
         assert!(s["tools"].is_array());
+        let hearing = &s["realtimeInputConfig"]["automaticActivityDetection"];
+        assert_eq!(hearing["startOfSpeechSensitivity"], "START_SENSITIVITY_LOW");
         let fresh: Value = serde_json::from_str(&o.message(None)).unwrap();
         assert_eq!(fresh["setup"]["sessionResumption"], json!({}));
     }
@@ -238,7 +249,7 @@ mod tests {
         let m = r#"{"serverContent":{"interrupted":true,"modelTurn":{"parts":[
             {"text":"skip"},{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AQID"}}]},
             "inputTranscription":{"text":"hi"},"outputTranscription":{"text":"hello"},
-            "turnComplete":true},"goAway":{"timeLeft":"30s"},"brandNew":1}"#;
+            "generationComplete":true,"turnComplete":true},"goAway":{"timeLeft":"30s"},"brandNew":1}"#;
         assert_eq!(
             read(m).unwrap(),
             vec![
@@ -246,6 +257,7 @@ mod tests {
                 ServerEvent::Audio { pcm: vec![1, 2, 3], rate: 24_000 },
                 ServerEvent::Heard("hi".into()),
                 ServerEvent::Said("hello".into()),
+                ServerEvent::AllSaid,
                 ServerEvent::TurnDone,
                 ServerEvent::Leaving,
             ]

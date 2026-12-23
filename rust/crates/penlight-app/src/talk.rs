@@ -6,15 +6,17 @@ use penlight_core::*;
 use penlight_gemini::protocol::{self, Reaction};
 use penlight_gemini::{
     run, tools, Control, End, GeminiSocket, Inputs, Insight, Retry, ServerEvent, SessionEvent, SetupOptions,
-    ToolCall,
+    ToolCall, Wanted,
 };
 use penlight_rt::{now_ms, spawn};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-/// By the time a drawing arrives, the picture it is about is at least this old.
+/// By the time an answer begins, the picture it is about is at least this old.
 const TRAVEL_MS: u64 = 450;
+/// Do not ask for exact places again for this long after a refusal, which is mostly a used-up quota.
+const REFUSED_MS: u64 = 300_000;
 
 /// A running conversation. Dropping it ends the session.
 pub(crate) struct Talk {
@@ -90,11 +92,23 @@ impl Engine {
                     self.on_session(e).await;
                 }
             }
-            News::Located(places) => {
+            News::Located { key, places } => {
                 let mut scene = self.stage.scene.lock().unwrap();
+                let now = now_ms();
                 for (id, area) in places {
-                    scene.settle(id, area, now_ms());
+                    match area {
+                        Some(area) => scene.settle(key, id, area, now),
+                        None => scene.reveal(&[id], now),
+                    }
                 }
+            }
+            News::NotLocated(ids, e) => {
+                // The live model's own positions stay. Nothing to tell the user.
+                tracing::info!("no exact places: {e}");
+                if matches!(e, Error::Quota(_) | Error::Model(_) | Error::Auth(_)) {
+                    self.no_places_until = now_ms() + REFUSED_MS;
+                }
+                self.stage.scene.lock().unwrap().reveal(&ids, now_ms());
             }
             News::Thought { call, picture, result } => self.on_thought(&call, picture, result),
         }
@@ -118,7 +132,9 @@ impl Engine {
                 }
             }
             SessionEvent::Reconnecting(n) => {
-                self.silence();
+                // What has already arrived is still said.
+                self.answer_is_over();
+                self.answer_since = None;
                 self.apply(Event::Reconnecting(n));
             }
             SessionEvent::Server(e) => self.on_server(e),
@@ -146,8 +162,19 @@ impl Engine {
     }
 
     fn on_server(&mut self, e: ServerEvent) {
+        match &e {
+            ServerEvent::Audio { .. } | ServerEvent::Said(_) | ServerEvent::Tools(_) => {
+                self.answer_since.get_or_insert(now_ms());
+            }
+            ServerEvent::Interrupted | ServerEvent::TurnDone => self.answer_since = None,
+            _ => {}
+        }
         match e {
             ServerEvent::Audio { pcm, rate } => {
+                if self.state.phase != Phase::Speaking {
+                    self.ear.answer_begins();
+                }
+                self.unfinished = true;
                 self.answer_ms += pcm.len() as f32 / 2.0 / rate as f32 * 1000.0;
                 if let Some(a) = &self.audio {
                     a.speaker().push(&pcm, rate);
@@ -157,8 +184,15 @@ impl Engine {
             ServerEvent::Interrupted => {
                 self.silence();
                 self.apply(Event::Interrupted);
+                if self.ear.someone_talks() {
+                    self.apply(Event::SpeechStart);
+                }
             }
-            ServerEvent::TurnDone => self.apply(Event::TurnDone),
+            ServerEvent::AllSaid => self.unfinished = false,
+            ServerEvent::TurnDone => {
+                self.unfinished = false;
+                self.apply(Event::TurnDone);
+            }
             ServerEvent::Heard(t) => self.apply(Event::Heard(t)),
             ServerEvent::Said(t) => self.apply(Event::Said(t)),
             ServerEvent::Tools(calls) => calls.into_iter().for_each(|c| self.do_tool(c)),
@@ -187,8 +221,9 @@ impl Engine {
             refuse("The user has drawing switched off. Explain in words.")
         } else {
             let now = now_ms();
-            // The model saw the picture before it decided to draw, not the one on screen now.
-            let seen = self.album.iter().rev().find(|p| p.at_ms + TRAVEL_MS <= now);
+            // The model saw the picture before it began to answer, not the one on screen now.
+            let began = self.answer_since.unwrap_or(now);
+            let seen = self.album.iter().rev().find(|p| p.at_ms + TRAVEL_MS <= began);
             // The very first picture can reach Gemini a moment before it reaches the album.
             let first = || self.stage.pictures.borrow().clone();
             match seen.or(self.album.front()).cloned().or_else(first) {
@@ -208,29 +243,53 @@ impl Engine {
         self.answer(call, response, reaction);
     }
 
-    /// Shows the marks at once, then asks the second model for their exact place.
+    /// The live model sees small pictures and points roughly. So a quick look at a sharp photo by
+    /// another model finds the exact place first, and only then the marks appear.
     fn place(&mut self, picture: &Arc<Picture>, marks: Vec<Mark>, keep: bool, now: u64) {
-        let words: Vec<_> = marks
+        let things: Vec<_> = marks
             .iter()
             .map(|m| m.target.clone().filter(|_| !matches!(m.kind, MarkKind::Line | MarkKind::Path)))
             .collect();
-        let ids = self.stage.scene.lock().unwrap().place(Some(picture.key), marks, keep, now);
-        let wanted: Vec<(u32, String)> =
-            ids.into_iter().zip(words).filter_map(|(id, w)| Some((id, w?))).collect();
-        let Some(helper) = self.helper().filter(|_| !wanted.is_empty()) else { return };
-        let (picture, news) = (picture.clone(), self.report());
-        spawn(async move {
-            match helper.locate(&picture.jpeg, &wanted).await {
-                Ok(found) => {
-                    let places = found
-                        .iter()
-                        .filter_map(|(id, b)| Some((*id, parse_box(b, picture.aspect)?)))
-                        .collect();
-                    let _ = news.send(News::Located(places)).await;
-                }
-                // The live model's own positions stay. Nothing to tell the user.
-                Err(e) => tracing::info!("no exact places: {e}"),
+        let mut wanted: Vec<Wanted> = vec![];
+        let locator = self.locator();
+        {
+            let mut scene = self.stage.scene.lock().unwrap();
+            let ids = scene.place(Some(picture.key), marks, keep, now);
+            if locator.is_some() {
+                let named = ids.into_iter().zip(things).filter_map(|(id, t)| Some((id, t?)));
+                wanted.extend(named.map(|(id, thing)| Wanted { id, thing, near: None }));
+                scene.hold(&wanted.iter().map(|w| w.id).collect::<Vec<_>>(), now);
             }
+        }
+        let Some(locator) = locator.filter(|_| !wanted.is_empty()) else { return };
+        let photo = self.camera.as_ref().map(|c| c.photo());
+        let (scene, news, picture) = (self.stage.scene.clone(), self.report(), picture.clone());
+        spawn(async move {
+            let photo = match photo {
+                Some(p) => p.await.ok().map(Arc::new),
+                None => None,
+            };
+            let picture = photo.unwrap_or(picture);
+            {
+                let scene = scene.lock().unwrap();
+                let per_mille = |v: f32| (v.clamp(0.0, 1.0) * 1000.0) as u32;
+                for w in &mut wanted {
+                    let at = scene.seen_in(w.id, picture.key);
+                    w.near = at.map(|p| [per_mille(p.y), per_mille(p.x / picture.aspect)]);
+                }
+            }
+            let ids = wanted.iter().map(|w| w.id);
+            let n = match locator.locate(&picture.jpeg, &wanted).await {
+                Ok(found) => {
+                    let place = |id| {
+                        let (_, b) = found.iter().find(|f| f.0 == id)?;
+                        parse_box(b, picture.aspect)
+                    };
+                    News::Located { key: picture.key, places: ids.map(|id| (id, place(id))).collect() }
+                }
+                Err(e) => News::NotLocated(ids.collect(), e),
+            };
+            let _ = news.send(n).await;
         });
     }
 

@@ -203,8 +203,7 @@ impl AppState {
                 }
             }
             Event::Voice => {
-                // Late audio must not talk over someone who has just started speaking.
-                if self.link == Link::Live && self.phase != Phase::Hearing {
+                if self.link == Link::Live {
                     self.go(Phase::Speaking, now);
                 }
             }
@@ -230,7 +229,14 @@ impl AppState {
                     self.rest(now);
                 }
             }
-            Event::Heard(t) => self.say(Who::User, &t, now),
+            Event::Heard(t) => {
+                // The user's words are often written down after the answer to them has begun. They
+                // must not wipe its first half off the screen.
+                let answering = self.caption.as_ref().is_some_and(|c| c.who == Who::Penlight && !c.closed);
+                if !answering {
+                    self.say(Who::User, &t, now);
+                }
+            }
             Event::Said(t) => self.say(Who::Penlight, &t, now),
             Event::Spoken(k) => self.spoken = k.clamp(0.0, 1.0),
             Event::MicLevel(l) => self.heard = l.clamp(0.0, 1.0),
@@ -285,11 +291,15 @@ mod tests {
     }
 
     #[test]
-    fn barge_in_wins_over_late_audio() {
+    fn whoever_is_heard_is_shown() {
         let mut s = live();
-        s.apply(Event::Voice, 10);
-        s.apply(Event::SpeechStart, 20);
-        s.apply(Event::Voice, 30);
+        s.apply(Event::SpeechStart, 10);
+        // The answer began before the user's last noise had ended.
+        s.apply(Event::Voice, 20);
+        assert_eq!(s.phase, Phase::Speaking);
+        s.apply(Event::Interrupted, 30);
+        assert_eq!(s.phase, Phase::Listening);
+        s.apply(Event::SpeechStart, 31);
         assert_eq!(s.phase, Phase::Hearing);
     }
 
@@ -331,6 +341,19 @@ mod tests {
         assert_eq!(s.caption.as_ref().unwrap().text, "Good.");
         s.apply(Event::Tick, 6 + CAPTION_LINGER_MS);
         assert!(s.caption.is_none());
+    }
+
+    #[test]
+    fn words_that_come_late_do_not_cut_a_subtitle_in_two() {
+        let mut s = live();
+        s.apply(Event::Heard("What is on".into()), 0);
+        s.apply(Event::Said("I see a".into()), 1);
+        s.apply(Event::Heard(" the table?".into()), 2);
+        s.apply(Event::Said(" cup.".into()), 3);
+        assert_eq!(s.caption.as_ref().unwrap().text, "I see a cup.");
+        s.apply(Event::Interrupted, 4);
+        s.apply(Event::Heard("Wait".into()), 5);
+        assert_eq!(s.caption.as_ref().unwrap().text, "Wait");
     }
 
     #[test]

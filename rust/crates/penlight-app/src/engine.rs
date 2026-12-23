@@ -1,6 +1,6 @@
 use crate::talk::Talk;
 use crate::{Command, Info, Options};
-use penlight_audio::{dsp::meter, Audio, Lost, MicChunk, Voice, VoiceDetector, CHUNK_MS};
+use penlight_audio::{dsp::meter, Audio, Ear, Lost, MicChunk, Voice};
 use penlight_camera::{list_cameras, Camera, CameraConfig, Stage, Viewfinder};
 use penlight_core::*;
 use penlight_gemini::{Helper, Insight, SessionEvent, ToolCall};
@@ -11,14 +11,24 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 
-/// Pictures the second model may still be asked about.
-const ALBUM: usize = 6;
+/// Pictures the live model may still be talking about.
+const ALBUM: usize = 12;
+/// Quiet for this long after the last word, and an answer is over.
+const PAUSE_MS: u64 = 400;
+/// As long as Gemini has not finished an answer, a silence is only the network being slow.
+const GAP_MS: u64 = 2500;
+
+/// A mark waits this long for its exact place before it appears where the live model put it.
+const HOLD_MS: u64 = 2000;
 
 /// Results that come back from background work.
 pub(crate) enum News {
     /// From conversation number `.0`. Late news from an earlier one is ignored.
     Session(u64, SessionEvent),
-    Located(Vec<(u32, Area)>),
+    /// Where the marks belong in picture `key`. `None` for those that were not found.
+    Located { key: u64, places: Vec<(u32, Option<Area>)> },
+    /// No exact places for these marks.
+    NotLocated(Vec<u32>, Error),
     Thought {
         call: ToolCall,
         picture: Option<(u64, f32)>,
@@ -46,8 +56,14 @@ pub(crate) struct Engine {
     audio_lost: (mpsc::Sender<Lost>, Option<mpsc::Receiver<Lost>>),
     mic: (mpsc::Sender<MicChunk>, Option<mpsc::Receiver<MicChunk>>),
     listening: bool,
-    voice: VoiceDetector,
-    quiet_since: Option<u64>,
+    pub(crate) ear: Ear,
+    /// When a sound device last went away.
+    losses: Vec<u64>,
+    /// Gemini has more to say in this answer.
+    pub(crate) unfinished: bool,
+    /// When the first piece of this answer came. Gemini has seen no picture after that.
+    pub(crate) answer_since: Option<u64>,
+    pub(crate) quiet_since: Option<u64>,
     /// Length of the answer being spoken, to keep subtitles in step with the voice.
     pub(crate) answer_ms: f32,
 
@@ -55,6 +71,8 @@ pub(crate) struct Engine {
     pub(crate) talks: u64,
     pub(crate) fell_back: bool,
     pub(crate) pondering: u32,
+    /// Looking up exact places was refused: not again before this time.
+    pub(crate) no_places_until: u64,
     /// The key was entered just now: point out the pen once.
     pub(crate) new_here: bool,
     news: (mpsc::Sender<News>, Option<mpsc::Receiver<News>>),
@@ -80,7 +98,7 @@ impl Engine {
         let stage = Stage::default();
         stage.tracking.store(settings.drawing, Ordering::Relaxed);
         Self {
-            voice: VoiceDetector::new(settings.voice_threshold_db),
+            ear: Ear::new(settings.voice_threshold_db),
             options,
             settings,
             key,
@@ -98,12 +116,16 @@ impl Engine {
             audio_lost: pair(8),
             mic: pair(64),
             listening: false,
+            losses: vec![],
+            unfinished: false,
+            answer_since: None,
             quiet_since: None,
             answer_ms: 0.0,
             talk: None,
             talks: 0,
             fell_back: false,
             pondering: 0,
+            no_places_until: 0,
             new_here: false,
             news: pair(256),
             busy: Arc::default(),
@@ -195,13 +217,19 @@ impl Engine {
         (self.wake)();
     }
 
+    /// The model for hard questions, if the user wants it.
     pub(crate) fn helper(&self) -> Option<Helper> {
-        let key = self.key.clone().filter(|_| self.settings.helper)?;
-        Some(Helper {
-            key,
-            model: self.settings.helper_model.clone(),
-            endpoints: self.options.endpoints.clone(),
-        })
+        self.settings.helper.then(|| self.second(&self.settings.helper_model))?
+    }
+
+    /// The model that finds the exact place of a mark.
+    pub(crate) fn locator(&self) -> Option<Helper> {
+        (now_ms() >= self.no_places_until).then(|| self.second(&self.settings.locate_model))?
+    }
+
+    fn second(&self, model: &str) -> Option<Helper> {
+        let endpoints = self.options.endpoints.clone();
+        Some(Helper { key: self.key.clone()?, model: model.to_owned(), endpoints })
     }
 
     // ── orders from the screen ─────────────────────────────────────────────────────────────
@@ -256,7 +284,7 @@ impl Engine {
         if let Err(e) = self.options.vault.save_settings(&new) {
             self.complain(&e);
         }
-        self.voice.threshold_db = new.voice_threshold_db;
+        self.ear.set_threshold(new.voice_threshold_db);
         self.update_info(|i| i.settings = new.clone());
         if new.drawing != old.drawing {
             self.stage.tracking.store(new.drawing, Ordering::Relaxed);
@@ -326,7 +354,8 @@ impl Engine {
     pub(crate) fn hang_up(&mut self, problem: Option<String>) {
         self.talk = None;
         self.listening = false;
-        self.answer_ms = 0.0;
+        self.answer_is_over();
+        self.answer_since = None;
         self.pondering = 0;
         self.album.clear();
         if let Some(a) = &self.audio {
@@ -431,6 +460,7 @@ impl Engine {
     /// Without a speaker the conversation still works, with subtitles.
     async fn open_speaker(&mut self) {
         let device = self.settings.speaker.clone();
+        self.ear.start_over();
         let Some(a) = self.sound() else { return };
         if a.open_speaker(device).await.is_err() {
             self.tell("No speaker found. You can still read the answers as subtitles.");
@@ -446,7 +476,7 @@ impl Engine {
         match a.listen(device, sink).await {
             Ok(()) => {
                 self.listening = true;
-                self.voice.reset();
+                self.ear.start_over();
             }
             Err(e) => {
                 self.listening = false;
@@ -471,17 +501,30 @@ impl Engine {
         }
     }
 
+    /// Plugging headphones in or out takes a device away for a moment. Carry on with whatever is
+    /// the default now, but not for ever.
     async fn lost_sound(&mut self, d: Device) {
+        let now = now_ms();
+        self.losses.retain(|t| now - t < 10_000);
+        self.losses.push(now);
+        let again = self.losses.len() <= 5;
         match d {
+            Device::Microphone if self.listening && again => self.listen().await,
             Device::Microphone if self.listening => {
                 self.listening = false;
                 self.apply(Event::Muted(true));
                 self.complain(&Error::Lost(d));
             }
-            // Headphones pulled out: carry on with whatever is the default now.
-            Device::Speaker if self.state.is_on() => self.open_speaker().await,
+            Device::Speaker if self.state.is_on() && again => self.open_speaker().await,
+            Device::Speaker if self.state.is_on() => self.complain(&Error::Lost(d)),
             _ => {}
         }
+    }
+
+    /// How loud the app's own voice is, while there is any.
+    fn own_voice(&self) -> Option<f32> {
+        let s = self.audio.as_ref()?.speaker();
+        (self.state.phase == Phase::Speaking || s.left_ms() > 0).then(|| s.level())
     }
 
     fn hear(&mut self, chunk: MicChunk) {
@@ -492,34 +535,29 @@ impl Engine {
         let k = if now > self.state.heard { 0.6 } else { 0.25 };
         self.apply(Event::MicLevel(self.state.heard + (now - self.state.heard) * k));
 
-        let speaking = self.state.phase == Phase::Speaking;
-        let echo = self.audio.as_ref().is_some_and(Audio::hears_itself);
-        let extra = match (speaking, echo) {
-            (true, true) => 18.0,
-            (true, false) => 6.0,
-            _ => 0.0,
-        };
-        match self.voice.hear(chunk.level, CHUNK_MS, extra) {
-            Some(Voice::Started) => {
-                // Stop talking at once. The server notices the interruption a moment later.
-                self.silence();
-                self.apply(Event::SpeechStart);
-            }
+        let own = self.own_voice();
+        let heard = self.ear.hear(chunk, own);
+        match heard.voice {
+            // Over its own voice, Gemini decides whether that was an interruption, and says so.
+            Some(Voice::Started) if own.is_none() => self.apply(Event::SpeechStart),
             Some(Voice::Stopped) => self.apply(Event::SpeechEnd),
-            None => {}
+            _ => {}
         }
-        // A phone lies right next to its own speaker. Gemini would take its own voice for an
-        // interruption, so it gets silence until the user is clearly the louder one.
-        let on_phone = cfg!(any(target_os = "android", target_os = "ios"));
-        let own_voice = on_phone && echo && self.state.phase == Phase::Speaking;
-        self.send_sound(if own_voice { vec![0; chunk.pcm.len()] } else { chunk.pcm });
+        heard.send.into_iter().for_each(|pcm| self.send_sound(pcm));
     }
 
+    /// Stop talking, now.
     pub(crate) fn silence(&mut self) {
-        self.answer_ms = 0.0;
+        self.answer_is_over();
         if let Some(a) = &self.audio {
             a.speaker().flush();
         }
+    }
+
+    pub(crate) fn answer_is_over(&mut self) {
+        self.answer_ms = 0.0;
+        self.unfinished = false;
+        self.quiet_since = None;
     }
 
     fn tick(&mut self) {
@@ -535,9 +573,12 @@ impl Engine {
                 self.apply(Event::Spoken(heard));
             } else {
                 let now = now_ms();
-                if now - *self.quiet_since.get_or_insert(now) > 280 {
-                    self.quiet_since = None;
-                    self.answer_ms = 0.0;
+                let patience = if self.unfinished { GAP_MS } else { PAUSE_MS };
+                if now - *self.quiet_since.get_or_insert(now) > patience {
+                    self.answer_is_over();
+                    if let Some(a) = &self.audio {
+                        a.speaker().rest();
+                    }
                     self.apply(Event::Quiet);
                 }
             }
@@ -545,6 +586,7 @@ impl Engine {
         if !self.listening && self.state.heard > 0.0 {
             self.apply(Event::MicLevel(0.0));
         }
+        self.stage.scene.lock().unwrap().reveal_late(now_ms(), HOLD_MS);
         self.apply(Event::Tick);
     }
 }

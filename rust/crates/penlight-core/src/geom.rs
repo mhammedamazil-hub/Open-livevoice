@@ -74,6 +74,17 @@ impl Area {
         let d = P2::new(by, by);
         Self { min: self.min - d, max: self.max + d }
     }
+    /// Where a line from the centre in direction `d` meets the edge.
+    pub fn edge(&self, d: P2) -> P2 {
+        let half = self.size() * 0.5;
+        let k = (half.x / d.x.abs().max(1e-6)).min(half.y / d.y.abs().max(1e-6));
+        self.center() + d * k
+    }
+    /// The upright area around this one after a movement.
+    pub fn moved(&self, m: &Sim2) -> Self {
+        let (c, half) = (m.apply(self.center()), self.size() * (0.5 * m.scale()));
+        Self { min: c - half, max: c + half }
+    }
     pub fn contains(&self, p: P2) -> bool {
         p.x >= self.min.x && p.x <= self.max.x && p.y >= self.min.y && p.y <= self.max.y
     }

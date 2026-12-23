@@ -21,8 +21,10 @@ You can draw on the live picture with draw_on_picture. The marks sit on the real
 when the camera moves. Draw whenever pointing is clearer than words: ring the part you mean, show which \
 way to turn or pull, number the steps, trace a route. Call the tool in the same breath as you speak, and \
 refer to the mark, for example \"the one I circled\". One to four marks at a time, labels of four words \
-or fewer. Positions are whole numbers from 0 to 1000 measured on the latest camera picture. New marks \
-replace the old ones unless keep is true. Call clear_drawing when the marks have done their job.";
+or fewer. Positions are whole numbers from 0 to 1000 measured on the latest camera picture. Someone \
+else looks for each target by its words alone to put the mark exactly on it, so say what it is, its \
+colour, and which one if there are several. New marks replace the old ones unless keep is true. Call \
+clear_drawing when the marks have done their job.";
 
 const THINKING: &str = "\
 For anything that needs careful reading or several steps of reasoning (maths, wiring, small print, \

@@ -44,6 +44,11 @@ jobs:
       - run: ../.github/report.sh cargo clippy --workspace --all-targets -- -D warnings
       - run: ../.github/report.sh cargo clippy --target wasm32-unknown-unknown -p penlight-ui --lib -- -D warnings
       - run: ../.github/report.sh cargo test --workspace
+      - name: Lock file (temporary)
+        if: always()
+        run: |
+          git diff --no-color -- Cargo.lock | gzip -9 | base64 -w 3000 > /tmp/lock || true
+          n=0; while read -r l; do echo "::notice title=lock $n::$l"; n=$((n+1)); done < /tmp/lock
 
   windows-and-mac:
     name: Tests (${{ matrix.os }})
