@@ -27,10 +27,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           sudo apt-get install -y webp > /dev/null
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-35" "build-tools;35.0.0" emulator platform-tools "system-images;android-35;google_apis;x86_64" > /dev/null
+          ../.github/report.sh "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-35" "build-tools;35.0.0" emulator platform-tools "system-images;android-35;google_apis;x86_64" < <(yes)
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          command -v cargo-apk || cargo install cargo-apk --version 0.10.0 --locked
+          command -v cargo-apk || ../.github/report.sh cargo install cargo-apk --version 0.10.0 --locked
       - name: Formatting
         run: |
           cargo fmt --all

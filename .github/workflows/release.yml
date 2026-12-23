@@ -145,9 +145,9 @@ jobs:
           workspaces: rust
       - name: Android tools
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          ../.github/report.sh "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-35" "build-tools;35.0.0" < <(yes)
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
-          cargo install cargo-apk --version 0.10.0 --locked
+          ../.github/report.sh cargo install cargo-apk --version 0.10.0 --locked
       # With these two secrets in the repository, every release has the same signature and can be
       # installed over the one before. Without them, each build has a signature of its own.
       - name: Signing key
