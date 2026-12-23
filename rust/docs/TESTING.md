@@ -27,7 +27,8 @@ behind the fixes:
 
 ## Automatic: `cargo test --workspace`, 104 tests
 
-GitHub runs them on Linux, Windows and macOS for every pull request.
+GitHub runs them on Linux, Windows and macOS for every pull request, and those for sound and tracking also on an ARM
+processor, as phones have.
 
 | Part | What is checked |
 |---|---|
@@ -44,6 +45,9 @@ GitHub runs them on Linux, Windows and macOS for every pull request.
 
 ## By hand
 
+* **Version 0.0.2 in the Android 15 emulator, against a stand-in** that speaks two answers of 14 seconds and draws a mark
+  in the wrong place: both answers were played to the end, with subtitles, the exact place was looked up within half a
+  second, and the mark appeared there. The emulator has no loudspeaker, so this says nothing about echo.
 * **Browser version in Chromium**, with a video file as the camera and a simulated microphone, against
   the stand-in: first screen, typing a key, camera, marks on moving footage, subtitles, note, settings.
 * **Browser version against Google's real server** with a made-up key: the connection works, the key is
