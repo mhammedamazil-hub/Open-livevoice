@@ -1,6 +1,6 @@
 [package]
 name = "penlight-ui"
-description = "Penlight's screen, for desktop, browser and Android"
+description = "Penlight's screen, for desktop, browser, Android and iOS"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -22,18 +22,31 @@ penlight-app.workspace = true
 penlight-camera.workspace = true
 penlight-platform.workspace = true
 penlight-vision.workspace = true
-# glow is plain OpenGL: it runs on old and integrated graphics, and in every browser.
-eframe = { version = "0.38", default-features = false, features = ["glow"] }
+eframe = { version = "0.38", default-features = false }
 jpeg-decoder = { version = "0.3", default-features = false }
 
+# glow is plain OpenGL: it runs on old and integrated graphics, and in every browser.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow"] }
+
+# iPhones have only Metal.
+[target.'cfg(target_os = "ios")'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["links", "system_fonts", "wgpu_no_default_features"] }
+wgpu = { version = "30", default-features = false, features = ["std", "metal", "wgsl"] }
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+penlight-mobile.workspace = true
+
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "system_fonts", "wayland", "x11"] }
+
 [target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
-eframe = { version = "0.38", default-features = false, features = ["glow", "accesskit", "clipboard", "links", "system_fonts", "wayland", "x11"] }
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.15"
-eframe = { version = "0.38", default-features = false, features = ["glow", "system_fonts", "android-native-activity"] }
+eframe = { version = "0.38", default-features = false, features = ["links", "system_fonts", "android-native-activity"] }
 log = "0.4"
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 # The same version eframe uses, for the type of the app handle.
@@ -47,7 +60,7 @@ web-sys = { workspace = true, features = [
     "Clipboard", "HtmlCanvasElement", "HtmlVideoElement", "Location", "MediaQueryList", "Navigator", "Window",
 ] }
 
-[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dev-dependencies]
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))'.dev-dependencies]
 futures-util.workspace = true
 penlight-core.workspace = true
 serde_json.workspace = true
@@ -57,7 +70,8 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 # For `cargo apk`. See docs/PLATFORMS.md for what works on Android.
 [package.metadata.android]
 package = "app.penlight"
-build_targets = ["aarch64-linux-android"]
+# Phones, older phones, and Chromebooks and emulators.
+build_targets = ["aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"]
 resources = "assets/android"
 
 [package.metadata.android.sdk]
@@ -73,6 +87,27 @@ name = "android.permission.RECORD_AUDIO"
 [[package.metadata.android.uses_permission]]
 name = "android.permission.CAMERA"
 
+# Only what is needed to run at all. Without these lines, Google Play would hide the app from
+# tablets and Chromebooks that lack a back camera.
+[[package.metadata.android.uses_feature]]
+name = "android.hardware.camera"
+required = false
+
+[[package.metadata.android.uses_feature]]
+name = "android.hardware.camera.autofocus"
+required = false
+
+[[package.metadata.android.uses_feature]]
+name = "android.hardware.microphone"
+required = false
+
 [package.metadata.android.application]
 label = "Penlight"
 icon = "@mipmap/icon"
+theme = "@android:style/Theme.DeviceDefault.NoActionBar"
+
+[package.metadata.android.application.activity]
+launch_mode = "singleTask"
+# The app handles all of these itself. Otherwise Android would restart it, for example when the
+# phone switches to dark mode.
+config_changes = "colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"

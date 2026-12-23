@@ -1,6 +1,6 @@
 use crate::ink::{self, Icon};
 use crate::kit::{self, Gauge, Text, Weight, BEAM, ENAMEL, FAINT, PRINT, SHADE};
-use crate::video::{Cover, Picture, Pool};
+use crate::video::{gpu_at_start, gpu_of, Cover, Gpu, Picture, Pool};
 use crate::{logo, marks};
 use eframe::egui::*;
 use penlight_app::{Command, Handle, Info, KeyHome, Options};
@@ -45,6 +45,9 @@ pub struct PenlightApp {
     notice_since: Option<(String, f64)>,
     /// The system asks for less motion.
     still: bool,
+    /// When the screen's edges and position were checked last, and whether it is kept on.
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    phone: (f64, bool),
 }
 
 /// `text` up to the word being spoken.
@@ -109,9 +112,9 @@ impl PenlightApp {
             s.visuals.window_stroke = Stroke::NONE;
             s.spacing.scroll = style::ScrollStyle::thin();
         });
-        let picture = match &cc.gl {
-            Some(gl) => Picture::new(gl),
-            None => Err("no OpenGL".into()),
+        let picture = match gpu_at_start(cc) {
+            Some(gpu) => Picture::new(gpu),
+            None => Err("no graphics".into()),
         };
         let wake = {
             let ctx = ctx.clone();
@@ -148,6 +151,8 @@ impl PenlightApp {
             occupied: vec![],
             notice_since: None,
             still: prefers_still(),
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            phone: (0.0, false),
         }
     }
 
@@ -155,7 +160,7 @@ impl PenlightApp {
 
     /// Loads the newest picture. A different kind of picture only appears once the pool of light
     /// has closed on the old one.
-    fn load_picture(&mut self, gl: &eframe::glow::Context, welcome: bool) -> Showing {
+    fn load_picture(&mut self, gl: &Gpu, welcome: bool) -> Showing {
         let Ok(picture) = &mut self.picture else { return Showing::Nothing };
         #[cfg(not(target_arch = "wasm32"))]
         let frame = self.engine.view.latest();
@@ -305,7 +310,12 @@ impl PenlightApp {
             let t = ui.ctx().animate_bool_with_time(r.id, self.remember, 0.14);
             kit::slide(&p, track, t, 1.0);
         } else if wide {
-            let words = Text::new("Kept in your system's keychain", 16.0, Weight::Regular, pale).layout(&p);
+            let place = if cfg!(target_os = "android") {
+                "Kept encrypted on this phone"
+            } else {
+                "Kept in your system's keychain"
+            };
+            let words = Text::new(place, 16.0, Weight::Regular, pale).layout(&p);
             p.galley(pos2(left + width - words.size().x - 6.0, line), words, pale);
         }
 
@@ -376,8 +386,16 @@ impl PenlightApp {
     }
 
     pub(crate) fn paste(&self, ctx: &Context) {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
         ctx.send_viewport_cmd(ViewportCommand::RequestPaste);
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        {
+            let (slot, ctx) = (self.pasted.clone(), ctx.clone());
+            penlight_mobile::paste(move |text| {
+                *slot.lock().unwrap() = Some(text);
+                ctx.request_repaint();
+            });
+        }
         #[cfg(target_arch = "wasm32")]
         {
             let (slot, ctx) = (self.pasted.clone(), ctx.clone());
@@ -683,15 +701,20 @@ impl PenlightApp {
     }
 
     fn keys(&mut self, ctx: &Context, s: &AppState, info: &Info) {
-        if ctx.memory(|m| m.focused().is_some()) && !ctx.input(|i| i.key_pressed(Key::Escape)) {
+        // The back gesture of a phone.
+        let back = ctx.input(|i| i.key_pressed(Key::BrowserBack));
+        if ctx.memory(|m| m.focused().is_some()) && !back && !ctx.input(|i| i.key_pressed(Key::Escape)) {
             return; // typing, or a control has the keyboard
         }
         let hit = |k: Key| ctx.input(|i| i.key_pressed(k) && i.modifiers.is_none());
-        if hit(Key::Escape) {
+        if hit(Key::Escape) || back {
             if self.settings_open {
                 self.settings_open = false;
             } else if s.note.is_some() {
                 self.engine.send(Command::CloseNote);
+            } else if back {
+                #[cfg(target_os = "android")]
+                penlight_mobile::leave();
             }
         }
         if self.settings_open || info.key.is_none() {
@@ -710,6 +733,27 @@ impl PenlightApp {
 }
 
 impl eframe::App for PenlightApp {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    fn raw_input_hook(&mut self, _ctx: &Context, input: &mut RawInput) {
+        let now = input.time.unwrap_or_default();
+        if now - self.phone.0 > 0.25 {
+            self.phone.0 = now;
+            penlight_mobile::look_around();
+        }
+        // egui knows these edges on iOS, but not on Android.
+        #[cfg(target_os = "android")]
+        {
+            let scale = input.viewport().native_pixels_per_point.unwrap_or(1.0);
+            let [left, top, right, bottom] = penlight_mobile::edges().map(|px| px / scale);
+            input.safe_area_insets = Some(SafeAreaInsets(MarginF32 { left, right, top, bottom }));
+        }
+        let on = self.engine.state().is_on();
+        if on != self.phone.1 {
+            self.phone.1 = on;
+            penlight_mobile::keep_awake(on);
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let (screen, safe) = (ctx.viewport_rect(), ctx.content_rect());
@@ -718,7 +762,7 @@ impl eframe::App for PenlightApp {
         let welcome = info.key.is_none() || (self.showing == Showing::Example && s.link == Link::Connecting);
 
         ui.painter().rect_filled(screen, CornerRadius::ZERO, if welcome { kit::SLATE } else { SHADE });
-        let want = match frame.gl() {
+        let want = match gpu_of(frame) {
             Some(gl) => self.load_picture(gl, welcome),
             None => Showing::Nothing,
         };
@@ -759,6 +803,7 @@ impl eframe::App for PenlightApp {
 
 pub(crate) fn key_place(home: KeyHome) -> &'static str {
     match home {
+        KeyHome::Keychain if cfg!(target_os = "android") => "kept encrypted on this phone",
         KeyHome::Keychain => "kept in your system's keychain",
         KeyHome::Browser => "remembered in this browser",
         KeyHome::ThisRun if cfg!(target_arch = "wasm32") => "forgotten when you close this tab",

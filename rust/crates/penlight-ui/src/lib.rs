@@ -10,10 +10,12 @@ pub mod logo;
 mod marks;
 mod settings;
 mod video;
+#[cfg(target_os = "ios")]
+mod video_metal;
 
 pub use app::PenlightApp;
 
-/// Runs the app in a window.
+/// Runs the app in a window, or on the whole screen of an iPhone.
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn run(options: penlight_app::Options) -> eframe::Result<()> {
     use eframe::egui;
@@ -36,7 +38,8 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
     use penlight_app::{Options, Vault};
     let level = log::LevelFilter::Info;
     android_logger::init_once(android_logger::Config::default().with_max_level(level));
-    let vault = Vault::at(app.internal_data_path(), false);
+    penlight_mobile::start(&app);
+    let vault = Vault::at(app.internal_data_path(), true);
     let window = eframe::NativeOptions { android_app: Some(app), ..Default::default() };
     let made = eframe::run_native(
         "Penlight",
@@ -46,6 +49,8 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
     if let Err(e) = made {
         log::error!("{e}");
     }
+    // A second start in the same process is not possible with this event loop.
+    std::process::exit(0);
 }
 
 /// Runs the app on a canvas of a web page.

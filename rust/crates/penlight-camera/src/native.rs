@@ -1,4 +1,4 @@
-//! Cameras on desktop systems, read on a thread of their own.
+//! Cameras on computers and phones, read on a thread of their own.
 
 use crate::pixels::{Raw, Rgba};
 use crate::{CameraConfig, CameraInfo, Pace, Stage, PHOTO, UPLOAD_EVERY};
@@ -14,6 +14,17 @@ use tokio::sync::{mpsc, oneshot};
 /// Something that delivers pictures. `next` waits for the next one.
 pub trait Source {
     fn next(&mut self) -> Result<Raw>;
+
+    /// Points at the user. Computers do not say which way a webcam points.
+    fn is_selfie(&self) -> bool {
+        false
+    }
+
+    /// The system has taken the camera for now, because the app is in the background or another one
+    /// uses it. It comes back by itself, so this does not count as a failure.
+    fn is_away(&self) -> bool {
+        false
+    }
 }
 
 /// Opens a camera by id. Runs on the camera thread, so a source need not be `Send`.
@@ -54,6 +65,7 @@ pub struct Camera {
     photos: requests::Sender<oneshot::Sender<Result<Picture>>>,
     thread: Option<JoinHandle<()>>,
     view: Viewfinder,
+    selfie: bool,
 }
 
 impl Camera {
@@ -74,7 +86,7 @@ impl Camera {
             .spawn(move || {
                 let mut source = match opener(config.id.as_deref()) {
                     Ok(s) => {
-                        let _ = opened.send(Ok(()));
+                        let _ = opened.send(Ok(s.is_selfie()));
                         s
                     }
                     Err(e) => {
@@ -88,8 +100,8 @@ impl Camera {
                 }
             })
             .map_err(|e| Error::Hardware(Device::Camera, e.to_string()))?;
-        result.await.unwrap_or(Err(Error::Missing(Device::Camera)))?;
-        Ok(Self { stop, sending, photos, thread: Some(thread), view })
+        let selfie = result.await.unwrap_or(Err(Error::Missing(Device::Camera)))?;
+        Ok(Self { stop, sending, photos, thread: Some(thread), view, selfie })
     }
 
     /// Sends the AI a picture every second, or stops doing so.
@@ -104,9 +116,8 @@ impl Camera {
         async move { rx.await.unwrap_or(Err(Error::Lost(Device::Camera))) }
     }
 
-    /// Computers do not say which way a webcam points.
     pub fn is_selfie(&self) -> bool {
-        false
+        self.selfie
     }
 }
 
@@ -142,6 +153,11 @@ impl Shoot {
         while !stop.load(Ordering::Relaxed) {
             let img = match source.next().and_then(|raw| raw.to_rgba(std::mem::take(&mut memory))) {
                 Ok(img) => img,
+                Err(_) if source.is_away() => {
+                    failures = 0;
+                    std::thread::sleep(Duration::from_millis(250));
+                    continue;
+                }
                 Err(e) => {
                     failures += 1;
                     tracing::debug!("camera: {e}");
@@ -265,7 +281,20 @@ mod webcam {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+#[cfg(target_os = "android")]
+#[path = "android.rs"]
+mod webcam;
+#[cfg(target_os = "ios")]
+#[path = "ios.rs"]
+mod webcam;
+
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "windows",
+    target_os = "macos",
+    target_os = "android",
+    target_os = "ios"
+)))]
 mod webcam {
     use super::*;
 
@@ -274,12 +303,13 @@ mod webcam {
     }
     pub fn open(_: Option<&str>) -> Result<Box<dyn Source>> {
         Err(Error::Unsupported(
-            "The installed Android and iOS builds can't use the camera yet. Open Penlight in your phone's browser instead: it works there.".into(),
+            "Penlight can't use the camera on this system yet. Open it in a browser instead: it works there."
+                .into(),
         ))
     }
 }
 
-/// The cameras of this computer.
+/// The cameras of this computer or phone.
 pub fn system_cameras() -> Opener {
     Arc::new(webcam::open)
 }
@@ -299,12 +329,19 @@ mod tests {
     struct Fake {
         left: u32,
         closed: Arc<AtomicBool>,
+        away: bool,
     }
     impl Source for Fake {
         fn next(&mut self) -> Result<Raw> {
             std::thread::sleep(Duration::from_millis(3));
             self.left = self.left.checked_sub(1).ok_or(Error::Lost(Device::Camera))?;
             Ok(Raw { w: 1280, h: 720, format: Format::Gray, data: vec![90; 1280 * 720] })
+        }
+        fn is_selfie(&self) -> bool {
+            true
+        }
+        fn is_away(&self) -> bool {
+            self.away
         }
     }
     impl Drop for Fake {
@@ -313,12 +350,15 @@ mod tests {
         }
     }
 
-    async fn open(left: u32) -> (Camera, Stage, Viewfinder, mpsc::Receiver<Error>, Arc<AtomicBool>) {
+    async fn open(
+        left: u32,
+        away: bool,
+    ) -> (Camera, Stage, Viewfinder, mpsc::Receiver<Error>, Arc<AtomicBool>) {
         let closed = Arc::new(AtomicBool::new(false));
         let (stage, view, (tx, rx)) = (Stage::default(), Viewfinder::default(), mpsc::channel(4));
         let flag = closed.clone();
         let opener: Opener =
-            Arc::new(move |_| Ok(Box::new(Fake { left, closed: flag.clone() }) as Box<dyn Source>));
+            Arc::new(move |_| Ok(Box::new(Fake { left, closed: flag.clone(), away }) as Box<dyn Source>));
         let config = CameraConfig { id: None, upload_edge: 768, upload_quality: 70 };
         let camera = Camera::open(config, stage.clone(), view.clone(), opener, tx).await.unwrap();
         (camera, stage, view, rx, closed)
@@ -326,7 +366,8 @@ mod tests {
 
     #[tokio::test]
     async fn shows_sends_photographs_and_lets_go() {
-        let (camera, stage, view, _rx, closed) = open(u32::MAX).await;
+        let (camera, stage, view, _rx, closed) = open(u32::MAX, false).await;
+        assert!(camera.is_selfie());
         stage.tracking.store(true, Ordering::Relaxed);
         let mut pictures = stage.pictures.subscribe();
         assert!(pictures.borrow().is_none(), "nothing leaves before a conversation starts");
@@ -349,8 +390,15 @@ mod tests {
 
     #[tokio::test]
     async fn reports_an_unplugged_camera() {
-        let (_camera, _stage, _view, mut rx, _closed) = open(3).await;
+        let (_camera, _stage, _view, mut rx, _closed) = open(3, false).await;
         assert_eq!(rx.recv().await, Some(Error::Lost(Device::Camera)));
+    }
+
+    #[tokio::test]
+    async fn waits_for_a_camera_the_system_has_taken() {
+        let (_camera, _stage, _view, mut rx, _closed) = open(3, true).await;
+        let complaint = tokio::time::timeout(Duration::from_millis(900), rx.recv()).await;
+        assert!(complaint.is_err(), "not reported as unplugged");
     }
 
     #[tokio::test]

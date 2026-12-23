@@ -4,7 +4,7 @@
 //! |-------------------------|---------------------------------------|----------------------|
 //! | Windows, macOS, Linux   | the system's keychain                 | JSON in the config folder |
 //! | iOS                     | keychain                              | app folder           |
-//! | Android                 | memory only                           | app folder           |
+//! | Android                 | app folder, encrypted by the keystore | app folder           |
 //! | browser                 | memory, or local storage if asked to  | local storage        |
 
 use penlight_core::{ApiKey, Error, Result, Settings};
@@ -124,7 +124,7 @@ fn config_folder() -> Option<PathBuf> {
     let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let base = if cfg!(target_os = "windows") {
         var("APPDATA")
-    } else if cfg!(target_os = "macos") {
+    } else if cfg!(any(target_os = "macos", target_os = "ios")) {
         var("HOME").map(|h| h.join("Library/Application Support"))
     } else {
         var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config")))
@@ -186,11 +186,32 @@ mod store {
     }
 }
 
+#[cfg(target_os = "android")]
+mod store {
+    use super::*;
+    use penlight_mobile::keystore;
+
+    pub const HOME: KeyHome = KeyHome::Keychain;
+
+    pub fn read() -> Result<Option<ApiKey>> {
+        let kept = keystore::read().map_err(|e| Error::Storage(e.into()))?;
+        Ok(kept.and_then(ApiKey::new))
+    }
+    pub fn write(k: &ApiKey) -> Result<()> {
+        keystore::write(k.expose()).map_err(|e| Error::Storage(e.into()))
+    }
+    pub fn erase() -> Result<()> {
+        keystore::erase();
+        Ok(())
+    }
+}
+
 #[cfg(not(any(
     target_os = "linux",
     target_os = "windows",
     target_os = "macos",
     target_os = "ios",
+    target_os = "android",
     target_arch = "wasm32"
 )))]
 mod store {

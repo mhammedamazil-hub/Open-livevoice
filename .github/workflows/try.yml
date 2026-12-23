@@ -1,0 +1,65 @@
+name: Try (temporary)
+on:
+  pull_request:
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: rust
+    shell: bash
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Formatting
+        if: always()
+        run: |
+          cargo fmt --all || true
+          git diff -- '*.rs' | xz -9 | base64 -w0 > /tmp/fmt
+          split -b 3500 /tmp/fmt /tmp/fmt. && for f in /tmp/fmt.*; do echo "::notice title=fmt $f::$(cat $f)"; done
+      - name: Lock file
+        if: always()
+        run: |
+          cp Cargo.lock /tmp/old
+          ../.github/report.sh cargo metadata --format-version 1 > /tmp/meta || { tail -30 /tmp/meta; exit 1; }
+          diff -u /tmp/old Cargo.lock | xz -9 | base64 -w0 > /tmp/lock
+          split -b 3500 /tmp/lock /tmp/lock. && for f in /tmp/lock.*; do echo "::notice title=lock $f::$(cat $f)"; done
+  apple:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-ios, aarch64-apple-darwin]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Stand-ins for Apple's C tools, enough for a type check
+        run: |
+          mkdir -p /tmp/bin /tmp/sdk/iPhoneOS.sdk /tmp/sdk/MacOSX.sdk
+          cat > /tmp/bin/fake <<'S'
+          #!/bin/bash
+          prev=
+          for a in "$@"; do
+            [ "$prev" = -o ] && : > "$a"
+            case "$a" in *.a) printf '!<arch>\n' > "$a";; esac
+            prev=$a
+          done
+          case "$*" in *show-sdk-path*) echo /tmp/sdk/iPhoneOS.sdk;; *show-sdk-version*) echo 26.0;; esac
+          exit 0
+          S
+          chmod +x /tmp/bin/fake; ln -s fake /tmp/bin/xcrun
+          t=$(echo ${{ matrix.target }} | tr - _)
+          { echo "CC_$t=/tmp/bin/fake"; echo "AR_$t=/tmp/bin/fake"; echo "CXX_$t=/tmp/bin/fake"; echo "RANLIB_$t=/tmp/bin/fake"; } >> "$GITHUB_ENV"
+          echo /tmp/bin >> "$GITHUB_PATH"
+      - run: ../.github/report.sh cargo clippy --target ${{ matrix.target }} -p penlight-ui --lib --bins -- -D warnings

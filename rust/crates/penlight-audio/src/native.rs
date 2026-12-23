@@ -24,6 +24,17 @@ enum Order {
     List(Reply<(Vec<String>, Vec<String>)>),
 }
 
+/// Asks for the microphone, if this system wants that and nobody has asked yet. Before a
+/// conversation starts, so that nothing waits for the answer once it runs.
+pub async fn ask_for_microphone() {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let (tx, rx) = oneshot::channel();
+        std::thread::spawn(move || tx.send(penlight_mobile::ask(Device::Microphone)));
+        let _ = rx.await;
+    }
+}
+
 pub struct Audio {
     orders: Option<orders::Sender<Order>>,
     speaker: Speaker,
@@ -104,6 +115,8 @@ struct Desk {
 
 impl Desk {
     fn work(mut self, orders: orders::Receiver<Order>) {
+        #[cfg(target_os = "ios")]
+        penlight_mobile::prepare_sound();
         let host = cpal::default_host();
         while let Ok(order) = orders.recv() {
             match order {
@@ -130,6 +143,11 @@ impl Desk {
         name: Option<&str>,
         sink: mpsc::Sender<MicChunk>,
     ) -> Result<()> {
+        // Phones would open it all the same and deliver silence.
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if !penlight_mobile::allowed(Device::Microphone) {
+            return Err(Error::Denied(Device::Microphone));
+        }
         let device = pick(host, name, true)?;
         let c = device.default_input_config().map_err(|e| explain(&e, Device::Microphone))?;
         let format = c.sample_format();

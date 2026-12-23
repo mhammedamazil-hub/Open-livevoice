@@ -1,0 +1,26 @@
+[package]
+name = "penlight-mobile"
+description = "What phones need and computers do not: permissions, clipboard, key storage, screen edges"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+penlight-core.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+# The same versions winit uses, so that there is one Java VM handle in the app.
+android-activity = { version = "0.6", features = ["native-activity"] }
+jni = "0.22"
+log = "0.4"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSString"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIOrientation", "UIPasteboard", "UIResponder"] }

@@ -9,10 +9,10 @@
 //! A script is `{"settings": {…}, "steps": [{"after": ms, "send": {…}}], "answers": [{…}]}`:
 //! `steps` go over the live connection after the first picture, `answers` over HTTP in turn.
 
-#[cfg(any(target_arch = "wasm32", target_os = "android"))]
+#[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
 fn main() {}
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
 fn main() -> eframe::Result<()> {
     use penlight_app::{Endpoints, Options, Vault};
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -45,7 +45,7 @@ fn main() -> eframe::Result<()> {
     })
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
 mod film {
     use penlight_camera::pixels::{Format, Raw};
     use penlight_camera::{Opener, Source};
@@ -89,7 +89,7 @@ mod film {
     }
 }
 
-#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
 mod stand_in {
     use futures_util::{SinkExt, StreamExt};
     use serde_json::{json, Value};

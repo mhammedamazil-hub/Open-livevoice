@@ -16,6 +16,8 @@ mod device;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use device::ask_for_microphone;
 pub use device::{Audio, Speaker};
 pub use pipeline::{MicChunk, CHUNK_MS};
 pub use vad::{Voice, VoiceDetector};

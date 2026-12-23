@@ -314,6 +314,10 @@ impl Engine {
         if self.wants_camera {
             self.open_camera().await;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.state.muted {
+            penlight_audio::ask_for_microphone().await;
+        }
         self.open_speaker().await;
         self.dial(self.settings.live_model.clone());
     }
@@ -461,6 +465,8 @@ impl Engine {
             }
             self.pause_sound();
         } else if self.state.link == Link::Live {
+            #[cfg(not(target_arch = "wasm32"))]
+            penlight_audio::ask_for_microphone().await;
             self.listen().await;
         }
     }
@@ -502,7 +508,11 @@ impl Engine {
             Some(Voice::Stopped) => self.apply(Event::SpeechEnd),
             None => {}
         }
-        self.send_sound(chunk.pcm);
+        // A phone lies right next to its own speaker. Gemini would take its own voice for an
+        // interruption, so it gets silence until the user is clearly the louder one.
+        let on_phone = cfg!(any(target_os = "android", target_os = "ios"));
+        let own_voice = on_phone && echo && self.state.phase == Phase::Speaking;
+        self.send_sound(if own_voice { vec![0; chunk.pcm.len()] } else { chunk.pcm });
     }
 
     pub(crate) fn silence(&mut self) {
