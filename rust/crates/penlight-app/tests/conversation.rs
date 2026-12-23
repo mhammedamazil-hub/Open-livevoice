@@ -40,7 +40,9 @@ async fn listener() -> (TcpListener, String) {
 }
 
 fn app(live: &str, rest: &str, settings: Settings) -> Handle {
-    let folder = std::env::temp_dir().join(format!("penlight-it-{}-{live}", std::process::id()));
+    // Windows allows no colon in a file name.
+    let name = format!("penlight-it-{}-{}", std::process::id(), live.replace(':', "-"));
+    let folder = std::env::temp_dir().join(name);
     let vault = Vault::at(Some(folder), false);
     vault.save_settings(&settings).unwrap();
     let cameras: Opener = Arc::new(|_| Ok(Box::new(Pattern(0)) as Box<dyn Source>));
