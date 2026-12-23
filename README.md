@@ -36,7 +36,8 @@ Windows, macOS, Android, iPhone and iPad, and in the browser as WebAssembly.
 This is an early release. Please read this before you rely on it.
 
 - **It has run on one real Android phone** (version 0.0.1). The conversation worked, but answers stopped after a few words
-  and marks landed beside the thing. Version 0.0.2 is made to fix both. It has not been on a real phone itself yet.
+  and marks landed beside the thing. Version 0.0.2 is made to fix both, but has not been tried on a phone or with the
+  real Gemini yet.
 - **The iPhone app has only run in Apple's simulator**, which has no camera.
   [What was tested, and how](rust/docs/TESTING.md) has the details.
 - Nothing is signed by an identified developer, so systems will warn you. See [Install](#install).
