@@ -189,7 +189,9 @@ impl Engine {
             let now = now_ms();
             // The model saw the picture before it decided to draw, not the one on screen now.
             let seen = self.album.iter().rev().find(|p| p.at_ms + TRAVEL_MS <= now);
-            match seen.or(self.album.front()).cloned() {
+            // The very first picture can reach Gemini a moment before it reaches the album.
+            let first = || self.stage.pictures.borrow().clone();
+            match seen.or(self.album.front()).cloned().or_else(first) {
                 None => refuse("The camera is off, so there is nothing to draw on."),
                 Some(picture) => {
                     let marks = parse_marks(&call.args, picture.aspect);

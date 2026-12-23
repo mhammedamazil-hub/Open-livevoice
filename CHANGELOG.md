@@ -26,6 +26,8 @@ The first public release.
 
 - `web/build.sh` can be started directly.
 - The tests of the engine run on Windows, where a folder name contained a colon.
+- A drawing asked for right after the first picture is no longer refused with "the camera is off".
+- `RUST_LOG` also shows messages of the window and graphics libraries.
 
 ### Known limits
 
