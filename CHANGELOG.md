@@ -20,6 +20,7 @@ The first public release.
   gesture, and an encrypted place for the API key. The supplied version had none of these.
 - iPhone and iPad: a native app, with camera, microphone and keychain. It did not exist before.
 - Packages for every system, built by GitHub Actions.
+- Everything is Rust. The separate TypeScript web page (Vite and React) of the supplied files is not part of the project any more.
 - The version is 0.0.1. The supplied files said 0.2.0, but had never been released.
 
 ### Fixed

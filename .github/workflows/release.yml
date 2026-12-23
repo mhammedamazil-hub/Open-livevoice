@@ -3,7 +3,6 @@ name: Release
 # Pushing a tag such as v0.0.1 builds the files for every system and publishes them as a release.
 # Started by hand, it builds the same files for a test and publishes nothing.
 on:
-  pull_request: # temporary
   push:
     tags: ["v*"]
   workflow_dispatch:
