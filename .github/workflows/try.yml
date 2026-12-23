@@ -43,7 +43,7 @@ jobs:
           sleep 5; tail -5 /tmp/emu.log
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
           sleep 20
-          adb install target/debug/apk/*.apk
+          ../.github/report.sh adb install $(find target -name 'penlight-ui.apk' -path '*debug*' | head -1)
           adb logcat -c
       - name: Start
         run: |
@@ -51,12 +51,46 @@ jobs:
           sleep 12
           adb exec-out screencap -p > /tmp/a.png
           ../.github/shot.sh start /tmp/a.png
+      - name: Type a key
+        run: |
+          adb shell input tap 262 2084; sleep 4
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh field /tmp/a.png 25 240
+          adb shell input text made-up-key-1234; sleep 1
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh typed /tmp/a.png 25 240
+      - name: Start a conversation
+        run: |
+          cat > /tmp/allow.sh <<'S'
+          adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml
+          b=$(grep -oE 'text="While using the app"[^>]*bounds="[^"]*"' /tmp/u.xml | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')
+          set -- $b; echo "::warning title=allow::found: $b"
+          [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2))
+          S
+          adb shell input keyevent 66; sleep 5
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh ask /tmp/a.png 25 240
+          bash /tmp/allow.sh || true; sleep 4
+          bash /tmp/allow.sh || true; sleep 1
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh running /tmp/a.png 25 240
+      - name: A little later
+        run: |
+          sleep 6
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh later /tmp/a.png 25 240
+          adb shell dumpsys media.camera | grep -iE "Client|package|Device [0-9].*(open|closed)|Facing" | head -20 > /tmp/cam.txt || true
+          ../.github/shot.sh cam /tmp/cam.txt
+      - name: Again, with the stored key, sideways, then back
+        run: |
+          adb logcat -d | grep -E "penlight|AndroidRuntime|F DEBUG|panicked|java:" | tail -60 > /tmp/log1.txt || true
+          ../.github/shot.sh first /tmp/log1.txt
+          adb shell am force-stop app.penlight; adb logcat -c
+          adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
+          adb shell am start -W -n app.penlight/android.app.NativeActivity; sleep 12
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh sideways /tmp/a.png 25 360
+          adb shell input keyevent 4; sleep 3
+          adb shell dumpsys window | grep mCurrentFocus | sed 's/^/::warning title=after back::/'
+          adb shell pidof app.penlight || echo "::error::not running after back"
       - name: Log
         if: always()
         run: |
           adb shell pidof app.penlight || echo "::error::not running"
-          adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
-          ../.github/shot.sh emu /tmp/emu.log
-          adb logcat -d | grep -iE "penlight|RustStdout|AndroidRuntime|DEBUG|panick|eframe|egui|winit" | tail -80 > /tmp/log.txt || true
+          adb logcat -d | grep -E "penlight|RustStdout|AndroidRuntime|F DEBUG|panicked|java:" | tail -80 > /tmp/log.txt || true
           ../.github/shot.sh log /tmp/log.txt
 
