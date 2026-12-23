@@ -1,4 +1,4 @@
-# Open LiveVoice
+# Penlight
 
 **An independent, open-source-inspired clone of ChatGPT Live Voice, powered by Google's Gemini Live API.**
 
