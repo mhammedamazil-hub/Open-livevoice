@@ -745,7 +745,7 @@ impl eframe::App for PenlightApp {
         {
             let scale = input.viewport().native_pixels_per_point.unwrap_or(1.0);
             let [left, top, right, bottom] = penlight_mobile::edges().map(|px| px / scale);
-            input.safe_area_insets = Some(SafeAreaInsets(MarginF32 { left, right, top, bottom }));
+            input.safe_area_insets = Some(SafeAreaInsets(epaint::MarginF32 { left, right, top, bottom }));
         }
         let on = self.engine.state().is_on();
         if on != self.phone.1 {
