@@ -61,6 +61,22 @@ jobs:
           workspaces: rust
       - run: ../.github/report.sh cargo test --workspace --no-fail-fast
 
+  arm:
+    # Phones have ARM processors, and sound and tracking have code of their own for them.
+    name: Tests of sound and tracking (ARM)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev
+      - run: ../.github/report.sh cargo test -p penlight-audio -p penlight-vision --no-fail-fast
+
   android:
     name: Android (lints)
     runs-on: ubuntu-latest

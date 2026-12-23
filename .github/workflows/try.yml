@@ -1,0 +1,102 @@
+name: Try (temporary)
+on:
+  pull_request:
+env:
+  NDK: 27.2.12479018
+  ANDROID_AVD_HOME: /home/runner/avd
+defaults:
+  run:
+    working-directory: rust
+    shell: bash
+jobs:
+  android-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Tools
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y webp > /dev/null
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q websockets
+          ../.github/report.sh "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" "platforms;android-35" "build-tools;35.0.0" emulator platform-tools "system-images;android-35;google_apis;x86_64" < <(yes)
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          command -v cargo-apk || ../.github/report.sh cargo install cargo-apk --version 0.10.0 --locked
+      - name: Build, with the way to the stand-in
+        run: |
+          sed -i 's#wss://generativelanguage[^"]*#ws://10.0.2.2:9000/live#; s#https://generativelanguage[^"]*#http://10.0.2.2:9001/models#' crates/penlight-gemini/src/lib.rs
+          sed -i 's/drawing: false/drawing: true/' crates/penlight-core/src/settings.rs
+          git diff --stat
+          ../.github/report.sh cargo apk build -p penlight-ui --lib --target x86_64-linux-android
+      - name: Emulator
+        run: |
+          nohup /tmp/v/bin/python -u ../.github/standin.py > /tmp/standin.log 2>&1 &
+          mkdir -p $ANDROID_AVD_HOME
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back emulated -camera-front emulated > /tmp/emu.log 2>&1 &
+          sleep 5; tail -5 /tmp/emu.log
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 20
+          ../.github/report.sh adb install $(find target -name 'penlight-ui.apk' -path '*debug*' | head -1)
+          adb shell pm grant app.penlight android.permission.CAMERA
+          adb shell pm grant app.penlight android.permission.RECORD_AUDIO
+          adb logcat -c
+      - name: Start
+        run: |
+          adb shell am start -W -n app.penlight/android.app.NativeActivity
+          sleep 12
+          adb shell input tap 262 2084; sleep 4
+          adb shell input text made-up-key-1234; sleep 1
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh typed /tmp/a.png 25 240
+          adb shell input keyevent 66
+      - name: Conversation 1
+        run: |
+          sleep 10
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh speaks /tmp/a.png 25 260
+      - name: Conversation 2
+        run: |
+          sleep 4
+          adb exec-out screencap -p > /tmp/a.png; ../.github/shot.sh later /tmp/a.png 25 260
+          adb shell dumpsys audio | grep -iE "AAudio|state:|usage" | grep -iE "started|AAudio" | tail -20 > /tmp/au.txt || true
+          ../.github/shot.sh audio /tmp/au.txt
+      - name: Log
+        if: always()
+        run: |
+          sleep 35
+          adb shell pidof app.penlight || echo "::error::not running"
+          adb shell top -b -n 1 -q | grep -i penlight | sed 's/^/::notice title=top::/' || true
+          adb logcat -d | grep -E "penlight|RustStdout|AndroidRuntime|F DEBUG|panicked|AAudio.*(xrun|error)" | tail -80 > /tmp/log.txt || true
+          ../.github/shot.sh log /tmp/log.txt
+          ../.github/shot.sh standin /tmp/standin.log
+  ios-run:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Build
+        run: |
+          # one processor and no optimisation across crates, to be quick
+          sed -i '' 's/(aarch64-apple-ios-sim x86_64-apple-ios)/(x86_64-apple-ios)/' packaging/apple.sh
+          export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=1
+          ../.github/report.sh packaging/apple.sh ios-simulator
+      - name: Start
+        run: |
+          brew install webp > /dev/null 2>&1
+          id=$(xcrun simctl list devices available | grep -E "iPhone 17 \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot $id; xcrun simctl bootstatus $id -b
+          xcrun simctl install $id target/packages/ios-simulator/Penlight.app
+          (SIMCTL_CHILD_RUST_LOG=info SIMCTL_CHILD_RUST_BACKTRACE=1 xcrun simctl launch --console-pty $id app.penlight > /tmp/out.txt 2>&1; echo "console closed, $?" >> /tmp/out.txt) &
+          sleep 40
+          xcrun simctl io $id screenshot /tmp/a.png
+          ../.github/shot.sh start /tmp/a.png 25 240
+          ../.github/shot.sh log /tmp/out.txt
