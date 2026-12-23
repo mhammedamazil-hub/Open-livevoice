@@ -1,0 +1,27 @@
+name: Try (temporary)
+on:
+  pull_request:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ios-run:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51402589481 -n "ios-simulator" -D /tmp/app
+          cd /tmp/app && ls -R | head; unzip -q "$(find . -name '*ios-simulator.zip' | head -1)" -d /tmp/x; cd "$GITHUB_WORKSPACE"
+          brew install webp > /dev/null 2>&1
+          id=$(xcrun simctl list devices available | grep -E "iPhone 17 \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot $id; xcrun simctl bootstatus $id -b
+          xcrun simctl install $id /tmp/x/Penlight.app
+          (SIMCTL_CHILD_RUST_LOG=info SIMCTL_CHILD_RUST_BACKTRACE=1 xcrun simctl launch --console-pty $id app.penlight > /tmp/out.txt 2>&1; echo "console closed, $?" >> /tmp/out.txt) &
+          sleep 45
+          xcrun simctl io $id screenshot /tmp/a.png
+          .github/shot.sh start /tmp/a.png 25 240
+          .github/shot.sh log /tmp/out.txt
