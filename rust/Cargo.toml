@@ -1,0 +1,61 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+penlight-core = { path = "crates/penlight-core" }
+penlight-rt = { path = "crates/penlight-rt" }
+penlight-vision = { path = "crates/penlight-vision" }
+penlight-gemini = { path = "crates/penlight-gemini" }
+penlight-audio = { path = "crates/penlight-audio" }
+penlight-camera = { path = "crates/penlight-camera" }
+penlight-platform = { path = "crates/penlight-platform" }
+penlight-app = { path = "crates/penlight-app" }
+
+base64 = "0.22"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", default-features = false, features = ["sync", "macros"] }
+tracing = "0.1"
+
+# Browser build
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = "0.3"
+web-time = "1"
+
+[workspace.lints.clippy]
+# `as_chunks` needs a very recent compiler; keep the portable form.
+chunks_exact_to_as_chunks = "allow"
+
+[profile.dev]
+opt-level = 1
+
+# The tracker runs on every camera frame, so it is optimised even in debug builds.
+[profile.dev.package.penlight-vision]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# `cargo build --profile web --target wasm32-unknown-unknown`
+[profile.web]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+# wasm-opt strips the result. It needs the feature list that stripping here would remove.
+strip = false
+
+[profile.web.package.penlight-vision]
+opt-level = 3

@@ -1,0 +1,37 @@
+[package]
+name = "penlight-camera"
+description = "Live camera pictures for the screen, the tracker and the AI, native and in the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+penlight-core.workspace = true
+penlight-rt.workspace = true
+penlight-vision.workspace = true
+tokio.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tracing.workspace = true
+jpeg-decoder = { version = "0.3", default-features = false }
+jpeg-encoder = "0.7"
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+nokhwa = { version = "0.10", default-features = false, features = ["input-native"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = [
+    "Blob", "CanvasRenderingContext2d", "CssStyleDeclaration", "Document", "Element",
+    "HtmlCanvasElement", "HtmlElement", "HtmlMediaElement", "HtmlVideoElement", "ImageData",
+    "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices", "MediaStream", "MediaStreamTrack",
+    "MediaTrackSettings", "Navigator", "Node", "Window",
+] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }

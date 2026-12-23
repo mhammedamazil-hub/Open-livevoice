@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#262E34" />
+    <meta name="description" content="Ask about anything your camera can see. Penlight answers out loud and draws on the picture." />
+    <title>Penlight</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #262e34; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+      p { position: fixed; inset: auto 24px 45%; margin: 0; text-align: center; color: #f3f5f2; font: 600 18px/1.4 system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <canvas id="penlight" aria-label="Penlight"></canvas>
+    <p id="message" role="status"></p>
+    <!-- Only starts the Rust app. Everything else happens inside it. -->
+    <script type="module">
+      const message = document.getElementById("message");
+      try {
+        const app = await import("./penlight_ui.js");
+        await app.default({ module_or_path: "penlight_ui_bg.wasm" });
+        await app.start(document.getElementById("penlight"));
+      } catch (error) {
+        console.error(error);
+        message.textContent = "Penlight needs a newer browser with WebGL 2. Update this one or try Chrome, Edge, Firefox or Safari 16.4 and later.";
+      }
+    </script>
+  </body>
+</html>
