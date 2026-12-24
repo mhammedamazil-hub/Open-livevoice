@@ -1,0 +1,53 @@
+name: Pictures (temporary)
+on:
+  push:
+    branches: [arena/502f9207-open-livevoice]
+    paths: [".github/shots/**", ".github/workflows/shots.yml"]
+permissions:
+  contents: write
+jobs:
+  linux-and-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          save-if: false
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l-dev \
+            libgl1-mesa-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            webp xvfb xdotool x11-xserver-utils imagemagick mesa-utils libgl1-mesa-dri libxkbcommon-x11-0 pulseaudio libasound2-plugins
+      - run: ../.github/report.sh cargo build -p penlight-ui --example bench
+      - name: Pictures
+        run: |
+          printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
+          pulseaudio --start --exit-idle-time=-1; sleep 1
+          pactl load-module module-null-sink sink_name=out; pactl load-module module-null-sink sink_name=silence
+          pactl set-default-sink out; pactl set-default-source silence.monitor
+          mkdir -p /tmp/s ../.github/shots/out; python3 ../.github/shots/scripts.py /tmp/s
+          S=../.github/shots/shoot.sh
+          $S steps steps desk 1152 720 || true
+          $S pen pen desk 1152 720 || true
+          $S equation equation equation 1152 720 || true
+          $S plant plant plant 412 732 || true
+          times="13" $S settings pen desk 1152 720 settings || true
+          times="4" $S welcome welcome desk 412 732 || true
+          times="4" $S welcome-wide welcome desk 1152 720 || true
+      - name: Send them back
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ../.github/shots/out && git commit -qm "WIP: pictures of the app" && git pull -q --rebase && git push -q
