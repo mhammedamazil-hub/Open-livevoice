@@ -238,7 +238,7 @@ Then get a key at [aistudio.google.com](https://aistudio.google.com/app/apikey),
 
 ## Documentation
 
-| | |
+| Page | What is in it |
 |---|---|
 | [How Penlight works](rust/docs/HOW-IT-WORKS.md) | The engine, the tracker, the echo canceller and the tools the model can call |
 | [Build it yourself](rust/docs/BUILD.md) | Every platform, step by step |
