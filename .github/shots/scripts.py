@@ -16,7 +16,7 @@ def said(t, after): return [
     {"after": 50, "send": {"serverContent": {"generationComplete": True, "turnComplete": True}}}]
 def marks(*m): return {"marks": [dict(kind=k, target=t, label=l, color=c, box_2d=b, **x) for k, t, l, c, b, x in m]}
 def found(*b): return [[{"id": i + 1, "found": True, "box_2d": x} for i, x in enumerate(b)]] * 3
-CUP, BOOK, PLANT, PEN = [227, 104, 485, 298], [318, 236, 900, 766], [138, 768, 454, 926], [584, 740, 888, 838]
+CUP, BOOK, PLANT, PEN = [227, 104, 485, 298], [318, 236, 900, 766], [138, 768, 454, 926], [482, 67, 770, 181]
 def step(n, t, l, b): return ("step", t, l, "yellow", b, {"step": n})
 S = {
  "steps": ([heard("I want to clear this desk. Where do I start?", 1500),
@@ -24,7 +24,7 @@ S = {
    + said("Start with the cup, so nothing spills.", 1500), found(CUP, BOOK, PLANT), {"drawing": True}),
  "pen": ([heard("Where did I put my pen?", 1500),
    tool("draw_on_picture", marks(("circle", "blue pen", "Your pen", "yellow", PEN, {})), 2500)]
-   + said("Right there, next to your book.", 1500), found(PEN), {"drawing": True}),
+   + said("Right there, just below your cup.", 1500), found(PEN), {"drawing": True}),
  "equation": ([heard("Can you solve this one with me?", 1500),
    tool("think_it_through", {"question": "Solve the equation in the notebook."}, 2000)]
    + said("Take away five on both sides first.", 2800),

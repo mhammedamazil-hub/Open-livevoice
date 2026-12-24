@@ -18,8 +18,11 @@ if [ $script != welcome ]; then
   xdotool mousemove $((W/2)) $((H*2/5))
 fi
 s=$(date +%s%N)
-if [ "$extra" = settings ]; then sleep 11; xdotool mousemove $(( (w-m-28)*2 )) $(( (m+28)*2 )) click 1; sleep 2; xdotool mousemove 40 $((H/2)); fi
-for t in ${times:-3 8 11 13 15}; do
+if [ "$extra" = settings ]; then sleep 11; xdotool mousemove 1610 106 click 1; sleep .4; xdotool mousemove $(( (w-m-28)*2 )) $(( (m+28)*2 )) click 1; sleep 2; xdotool mousemove 40 $((H/2)); fi
+if [ $script != welcome ] && [ -z "$extra" ] && [ $w -gt 760 ]; then
+  for q in 9 12; do left=$(( q*1000 - ($(date +%s%N)-s)/1000000 )); [ $left -gt 0 ] && sleep $(printf '%d.%03d' $((left/1000)) $((left%1000))); xdotool mousemove 1610 106 click 1; sleep .2; xdotool mousemove $((W/2)) $((H*2/5)); done
+fi
+for t in ${times:-13 14}; do
   left=$(( t*1000 - ($(date +%s%N)-s)/1000000 )); [ $left -gt 0 ] && sleep $(printf '%d.%03d' $((left/1000)) $((left%1000)))
   import -window root /tmp/shot.png && cwebp -quiet -q 90 /tmp/shot.png -o "../.github/shots/out/$name-$t.webp"
 done

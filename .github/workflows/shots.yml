@@ -43,9 +43,7 @@ jobs:
           $S steps steps desk 1152 720 || true
           $S pen pen desk 1152 720 || true
           $S equation equation equation 1152 720 || true
-          $S plant plant plant 412 732 || true
           times="13" $S settings pen desk 1152 720 settings || true
-          times="4" $S welcome welcome desk 412 732 || true
           times="4" $S welcome-wide welcome desk 1152 720 || true
       - name: Send them back
         run: |
