@@ -43,6 +43,7 @@ case "${1:-}" in
     iconutil -c icns "$icons" -o "$app/Contents/Resources/Penlight.icns"
     rm -r "$icons"
     cp -r crates/penlight-ui/assets/notices "$app/Contents/Resources/"
+    cp ../LICENSE "$app/Contents/Resources/notices/"
     # A signature without an identity. Apple silicon runs nothing without one.
     codesign --force --sign - "$app"
     codesign --verify --strict "$app"
@@ -64,6 +65,7 @@ case "${1:-}" in
     shrink 180 "$app/Icon60x60@3x.png"
     shrink 152 "$app/Icon76x76@2x~ipad.png"
     cp -r crates/penlight-ui/assets/notices "$app/"
+    cp ../LICENSE "$app/notices/"
     if [ "$1" = ios ]; then
       (cd "$out/ios" && zip -qry "$out/penlight-$version-ios-unsigned.ipa" Payload)
     else

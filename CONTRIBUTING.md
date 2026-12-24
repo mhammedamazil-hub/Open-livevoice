@@ -4,14 +4,13 @@ Bug reports, tests on real devices and changes are welcome.
 
 ## The most useful help right now
 
-Version 0.0.1 has not been tried on a real phone, or in a conversation with the real Gemini. A
-[report](https://github.com/mhammedamazil-hub/Penlight/issues/new) about either helps a lot. Please say which device and
-system version you used, what you did and what happened. **Remove your API key** from screenshots and logs.
+Use it on your own phone or computer and [say how it went](https://github.com/mhammedamazil-hub/Penlight/issues/new). Name the
+device and its system version, what you did and what happened. **Remove your API key** from screenshots and logs.
 
 ## Changes to the code
 
 1. The application lives in `rust/`. [How it works](rust/docs/HOW-IT-WORKS.md) is a good start, and the
-   [README](README.md#build-it-yourself) says how to build it.
+   [build instructions](rust/docs/BUILD.md) cover every platform.
 2. Before you open a pull request, run this in `rust/`:
 
    ```bash
@@ -25,8 +24,7 @@ system version you used, what you did and what happened. **Remove your API key**
 4. Keep a pull request to one subject, and add a line to [CHANGELOG.md](CHANGELOG.md) if users will notice it.
 5. If something was not tested, say so. [TESTING.md](rust/docs/TESTING.md) keeps track of that.
 
-There is no license text in the repository yet (see the [README](README.md#license)). Until there is, please open an issue
-before you put much work into a change.
+Penlight is under the [MIT License](LICENSE). By sending a change you agree that it is published under the same license.
 
 ## Making a release
 

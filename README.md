@@ -1,259 +1,334 @@
-# Penlight
+<p align="center">
+  <img src="rust/crates/penlight-ui/assets/icon.svg" width="128" height="128" alt="Penlight icon: a white letter p on dark slate, its bowl drawn in one yellow sweep">
+</p>
 
-**An independent, open-source-inspired clone of ChatGPT Live Voice, powered by Google's Gemini Live API.**
+<h1 align="center">Penlight</h1>
 
-Talk to an AI that sees through your camera. Point it at something, ask out loud, and it answers with a
-voice. It can also draw on the live picture, right on top of the real object.
+<p align="center">
+  <b>An independent, open-source-inspired clone of ChatGPT Live Voice, powered by Google's Gemini Live API.</b><br>
+  Point your camera at something and ask out loud. Penlight sees it, answers with a voice,<br>
+  and draws on the live picture, right on top of the real thing. Written entirely in Rust.
+</p>
 
-> [!IMPORTANT]
-> This is **not an official OpenAI product**. It is not made, endorsed or supported by OpenAI, and it does
-> not use OpenAI's services. It is not a Google product either. "ChatGPT" and "Gemini" belong to their owners.
+<p align="center">
+  <img alt="100% Rust" src="https://img.shields.io/badge/100%25-Rust-b7410e?style=flat-square&logo=rust">
+  <img alt="Android · iOS · Windows · macOS · Linux · Web" src="https://img.shields.io/badge/Android%20%C2%B7%20iOS%20%C2%B7%20Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Web-one%20codebase-2f7bf5?style=flat-square">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a3a3a?style=flat-square"></a>
+  <img alt="Status: early alpha" src="https://img.shields.io/badge/status-early%20alpha-d69e2e?style=flat-square">
+  <br>
+  <a href="https://github.com/mhammedamazil-hub/Penlight/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mhammedamazil-hub/Penlight?style=flat-square&label=release&color=ffd033"></a>
+  <a href="https://github.com/mhammedamazil-hub/Penlight/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/mhammedamazil-hub/Penlight/ci.yml?branch=main&style=flat-square&label=CI"></a>
+</p>
 
-The app itself is called **Penlight**. Everything is written in Rust, and the same code runs on Linux,
-Windows, macOS, Android, iPhone and iPad, and in the browser as WebAssembly.
+<p align="center">
+  <a href="https://github.com/mhammedamazil-hub/Penlight/releases/latest"><img alt="Download Penlight" src="https://img.shields.io/badge/Download%20Penlight-262E34?style=for-the-badge&logo=github&logoColor=ffd033" height="40"></a>
+</p>
 
-![The first screen: a camera picture with one bright pool of light, and a barrel for the key](rust/docs/first-screen.jpg)
+<p align="center">
+  <a href="https://github.com/mhammedamazil-hub/Penlight/releases"><b>Releases</b></a> ·
+  <a href="https://aistudio.google.com/app/apikey">Free Gemini API key</a> ·
+  <a href="CHANGELOG.md">What's new</a>
+</p>
 
-**[Download the latest release](https://github.com/mhammedamazil-hub/Penlight/releases/latest)**
+<br>
 
-## What it does
+<p align="center">
+  <img src="rust/docs/images/hero.jpg" alt="Penlight looking at a desk: a coffee cup marked 1, Cup first; an open book marked 2, Then the book; a succulent marked 3, Plant last. The subtitle reads: Start with the cup, so nothing spills." width="100%">
+  <br>
+  <sub>"I want to clear this desk. Where do I start?" The answer is spoken, and the steps appear on the things themselves.</sub>
+</p>
 
-- **Live voice conversation.** Speak and listen in real time. Interrupt it by talking.
-- **Live camera.** Gemini looks at one picture a second while the conversation is on.
-- **Drawing on the picture.** Circles, arrows, numbered steps and turn directions, which follow the object
-  when the camera moves. Off until you turn it on.
-- **A second model for hard questions.** Maths and small print go to a stronger model together with a sharp
-  photo. Off until you turn it on.
-- **Subtitles**, mute, a choice of camera and voice, and automatic reconnecting.
-- **Your own key.** It goes to Google and nowhere else. There is no server in between.
+> [!NOTE]
+> **Penlight runs on your own Gemini API key.** The [free tier](https://aistudio.google.com/app/apikey) is enough to start,
+> and the key goes to Google and nowhere else. There is no Penlight account, and no server in between.
 
-![Marks on a moving picture](rust/docs/live.jpg)
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#everything-in-the-box">Everything in the box</a> ·
+  <a href="#ink-that-stays-put">Ink that stays put</a> ·
+  <a href="#your-key-your-data">Your key, your data</a> ·
+  <a href="#under-the-hood">Under the hood</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#downloads">Downloads</a> ·
+  <a href="#license-and-credits">License</a>
+</p>
 
-*This picture comes from the test bench: real footage and a scripted stand-in for Gemini.*
+<br>
 
-## State of version 0.0.2
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <h3>🎙️ Talk, don't type</h3>
+      A live conversation, out loud, in any language Gemini speaks. Cut in whenever you like, as you would with a person.
+    </td>
+    <td width="25%" valign="top">
+      <h3>👁️ It sees what you see</h3>
+      Your camera is part of the conversation. Ask "what is this?" and point, instead of describing it.
+    </td>
+    <td width="25%" valign="top">
+      <h3>🖊️ It draws on the world</h3>
+      Rings, arrows, numbered steps and turn directions land on the real object and stay on it while you move.
+    </td>
+    <td width="25%" valign="top">
+      <h3>🦀 One app, everywhere</h3>
+      One Rust codebase for phones, desktops and the browser. No Electron, no web view, no Java, no Swift.
+    </td>
+  </tr>
+</table>
 
-This is an early release. Please read this before you rely on it.
+<br>
 
-- **It has run on one real Android phone** (version 0.0.1). The conversation worked, but answers stopped after a few words
-  and marks landed beside the thing. Version 0.0.2 is made to fix both, but has not been tried on a phone or with the
-  real Gemini yet.
-- **The iPhone app has only run in Apple's simulator**, which has no camera.
-  [What was tested, and how](rust/docs/TESTING.md) has the details.
-- Nothing is signed by an identified developer, so systems will warn you. See [Install](#install).
+## Features
 
-## Compatibility
+Every screenshot here is the real app. The scenes are examples, and the conversations are scripted.
 
-| System | File in the release | Needs |
-|---|---|---|
-| **Android** | `…-android.apk` | Android 8 or later. 64 and 32 bit ARM, x86-64 |
-| **iPhone, iPad** | `…-ios-unsigned.ipa` | iOS 15 or later. You have to sign it yourself |
-| **iOS simulator** | `…-ios-simulator.zip` | A Mac with Xcode |
-| **Windows** | `…-windows-x86_64.zip`, `…-windows-aarch64.zip` | Windows 10 or 11, OpenGL 3 |
-| **macOS** | `…-macos-universal.zip` | macOS 11 or later, Apple silicon or Intel |
-| **Linux** | `…-linux-x86_64.tar.gz`, `…-linux-aarch64.tar.gz` | glibc 2.35 (Ubuntu 22.04, Debian 12 or newer), OpenGL 3, ALSA |
-| **Browser** | `…-web-wasm.zip` | Chrome, Edge, Firefox, or Safari 16.4 or later. https or localhost |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="rust/docs/images/draw.jpg" alt="A yellow ring around a blue pen on a desk, labelled Your pen. The subtitle reads: Right there, just below your cup." width="100%">
+      <br>
+      <sub>"Where did I put my pen?"</sub>
+      <h3>It points, so you don't have to guess</h3>
+      Some things are easier to show than to say. Penlight circles the part it means, shows which way to turn it, or numbers the steps.
+      <br><br>
+      Before a mark appears, a second, quick model looks for the exact place in a sharp photo. Press the pen button, or <kbd>D</kbd>, to let it draw.
+    </td>
+    <td width="50%" valign="top">
+      <img src="rust/docs/images/think.jpg" alt="A notebook with the equation 3x + 5 = 20, circled and labelled x = 5. A note on the left shows the working: 3x = 15, x = 5, and a check" width="100%">
+      <br>
+      <sub>"Can you solve this one with me?"</sub>
+      <h3>Hard questions get a closer look</h3>
+      Maths, wiring and small print go to a stronger model, together with a sharp photo. Its working appears as a note on the screen while the voice explains it.
+      <br><br>
+      You can keep talking while it thinks. It is a switch in the settings, on the same key.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="rust/docs/images/talk.jpg" alt="Hands with a feeler gauge over an open engine. The subtitle reads: Which gap am I supposed to measure? The status says: Hearing you" width="100%">
+      <br>
+      <sub>Both hands busy, and still in the conversation.</sub>
+      <h3>Hands-free, start to finish</h3>
+      Flip one switch and talk. The row of dots fills dark while it hears you and lights up while it speaks, so you always know whose turn it is.
+      <br><br>
+      Subtitles run along, word by word. An echo canceller takes Penlight's own voice out of what the microphone hears.
+    </td>
+    <td width="50%" valign="top">
+      <img src="rust/docs/images/phones.jpg" alt="Two phone screens: the first screen with the field for the Gemini API key, and a houseplant with one yellow leaf circled and labelled Cut this one" width="100%">
+      <br>
+      <sub>The first screen, and a houseplant with one leaf that has to go.</sub>
+      <h3>Made for the phone in your hand</h3>
+      Native apps for Android and iPhone, with the back camera, the front camera and large controls within reach of a thumb.
+      <br><br>
+      The same screen adapts to a tablet, a laptop with a webcam, and a browser tab.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="rust/docs/images/first-screen.jpg" alt="The first screen: a pipe with a valve in a pool of light, circled, with an arrow and the label Turn right to close. Below: Ask about anything your camera can see, and a field for the Gemini API key" width="100%">
+      <br>
+      <sub>The first screen. Paste the key, flip the switch.</sub>
+      <h3>One key, and you're in</h3>
+      No Penlight account, no config file. Paste a Gemini API key on the first screen and start talking. Phones and computers keep it in their own safe place, so you do this once.
+    </td>
+    <td width="50%" valign="top">
+      <img src="rust/docs/images/settings.jpg" alt="The settings panel with switches for drawing, the second model and subtitles, and a choice of seven voices" width="100%">
+      <br>
+      <sub>The settings, over the live picture.</sub>
+      <h3>Set it up your way</h3>
+      Choose a voice, a camera, a microphone and a speaker. Turn drawing, the second model and subtitles on or off, also in the middle of a conversation.
+    </td>
+  </tr>
+</table>
 
-How the systems differ: [rust/docs/PLATFORMS.md](rust/docs/PLATFORMS.md).
+<br>
 
-## Install
+## Everything in the box
 
-Take the file for your system from the
-[releases](https://github.com/mhammedamazil-hub/Penlight/releases/latest). `SHA256SUMS.txt` has the checksums.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>🖊️ Eleven kinds of marks</h4>
+      Circle · Box · Arrow · Line · Path · Turn right · Turn left · Check · Cross · Numbered step · Dot. In yellow, blue, red, green or white, with a short label beside them.
+    </td>
+    <td width="33%" valign="top">
+      <h4>🎙️ A real conversation</h4>
+      Interrupting, muting, live subtitles, six voices besides the default one, and automatic reconnecting that keeps the conversation going.
+    </td>
+    <td width="33%" valign="top">
+      <h4>📷 Any camera</h4>
+      Webcams, the front and back cameras of a phone, mirrored or not. Or turn the camera off and just talk.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>🧠 Three models, one key</h4>
+      <code>gemini-live-1</code> sees and talks, <code>gemini-3.5-flash-lite</code> finds the exact place to draw, and <code>gemini-4-hydrogen</code> takes the hard questions. You can change each of them in the settings.
+    </td>
+    <td width="33%" valign="top">
+      <h4>⌨️ Everyday essentials</h4>
+      <kbd>Space</kbd> starts and stops, <kbd>M</kbd> mutes, <kbd>D</kbd> lets it draw, <kbd>Esc</kbd> closes the note. Turning the microphone off really turns it off.
+    </td>
+    <td width="33%" valign="top">
+      <h4>📦 Small and self-contained</h4>
+      One program per desktop system, one <code>.apk</code> for every Android phone, one folder of static files for the web.
+    </td>
+  </tr>
+</table>
 
-**Android.** Open the `.apk` on the phone and allow your browser or file manager to install apps. The app is
-signed with a key made for that one build, so uninstall the old version before you install a new one.
+<br>
 
-**iPhone and iPad.** Apple allows no unsigned apps, so the `.ipa` has to be signed with your own Apple ID, for
-example with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). With a free Apple ID it has to
-be renewed every seven days. Without that, use the browser version.
+## Ink that stays put
 
-**Windows.** Unpack it and start `penlight.exe`. If SmartScreen stops it, choose *More info*, then *Run anyway*.
+The model answers about a picture it saw a second or two ago, and your hand has moved since. Penlight has its own tracker for that.
 
-**macOS.** Unpack it and move `Penlight.app` to *Applications*. The first start is blocked. Allow it in
-*System Settings → Privacy & Security → Open Anyway*.
+- **It follows the object, not the screen:** about 140 corners are followed from picture to picture, so a mark moves, turns and zooms with the thing it belongs to.
+- **It goes back in time:** every picture sent to Gemini is remembered together with its corners. A mark is placed in the picture the model was looking at, then carried to the present.
+- **It finds its way back:** if the object leaves the view and returns, its mark returns with it.
+- **It doesn't lag:** the picture on screen and its marks always belong to the same moment.
 
-**Linux.** Unpack it and start `./penlight`.
+[How Penlight works](rust/docs/HOW-IT-WORKS.md) explains it step by step.
 
-**Browser.** Unpack it and serve the folder. Cameras work only on https pages and on localhost:
+## Your key, your data
 
-```bash
-python3 -m http.server -d penlight-0.0.2-web-wasm 8000    # then open http://localhost:8000
-```
+- **Nothing leaves the device before you flip the switch.** While a conversation is on, your voice and one picture a second go to Google.
+- **Your key goes to Google and nowhere else.** It is never written to a log or to the settings file.
+- **It is kept where your system keeps secrets:**
 
-To put it on GitHub Pages, choose *GitHub Actions* as the source in the repository's *Settings → Pages*, then run the
-*Website* workflow on the *Actions* page.
-
-## The Gemini API key
-
-1. Get a key at **<https://aistudio.google.com/app/apikey>**. There is a free tier.
-2. Start the app and paste the key on the first screen.
-3. Flip the switch.
-
-There is no config file to edit. The key can be changed or removed in the app's settings, and it is kept here:
-
-| | |
+| System | Where the key is |
 |---|---|
-| Windows, macOS, Linux, iOS | The system's keychain. If there is none, the key is forgotten when you quit |
+| Windows, macOS, Linux, iPhone, iPad | The system's keychain. If there is none, the key is forgotten when you quit |
 | Android | The app's private folder, encrypted with a key that stays in Android's keystore |
-| Browser | Nowhere: forgotten when the tab closes. With *Remember key* it is in the browser's local storage |
+| Browser | Nowhere: it is forgotten when the tab closes. With *Remember key*, in the browser's local storage |
 
-For development, the desktop programs also read the environment variable `GEMINI_API_KEY`:
+On the free tier, Google may use what you send to improve its products. Never commit a key, and never build yours into a copy for others.
 
-```bash
-GEMINI_API_KEY="your-key" cargo run --release -p penlight-ui
+## Under the hood
+
+- **Engine first:** one task owns all state, and the screen only sends commands and draws snapshots. Ten crates, each with one job.
+- **Native on every system:** [egui](https://github.com/emilk/egui) on OpenGL, Metal on iPhone, WebGL 2 in the browser. Camera2, AVFoundation, webcams and `getUserMedia` for the picture, [cpal](https://github.com/RustAudio/cpal) and Web Audio for the sound.
+- **No Java, no Swift:** the phone apps call the system's own classes directly from Rust.
+- **Never behind:** queues are short and drop when full, so a slow network costs a picture, never memory.
+- **Its own ears:** WebRTC's echo canceller, in its [Rust version](https://github.com/dignifiedquire/sonora), takes Penlight's voice out of what the microphone hears.
+- **Tested:** more than 100 tests, from the tracker to whole conversations with a stand-in for Gemini.
+
+## Get started
+
+```sh
+git clone https://github.com/mhammedamazil-hub/Penlight
+cd Penlight/rust
+cargo run --release -p penlight-ui     # the desktop app
+cargo test --workspace                 # the tests
 ```
 
-**Never commit a key, and never build yours into a copy for others.** Anyone can read it out. On the free tier,
-Google may use what you send to improve its products.
+You need the current stable [Rust](https://rustup.rs). On Debian or Ubuntu, install these libraries first:
 
-The models are `gemini-live-1` (or `gemini-4-live` if your key has no access to it), `gemini-3.5-flash-lite` for the
-exact place of a mark, and `gemini-4-hydrogen` for hard questions. More in [rust/docs/GEMINI.md](rust/docs/GEMINI.md).
-
-## Build it yourself
-
-### Prerequisites
-
-- [Rust](https://rustup.rs), the current stable version
-- [Git](https://git-scm.com)
-- On Debian or Ubuntu, these libraries:
-
-```bash
+```sh
 sudo apt install pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l-dev \
   libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev \
   libx11-dev libxcursor-dev libxrandr-dev libxi-dev
 ```
 
-### Run it on a computer
+Then get a key at [aistudio.google.com](https://aistudio.google.com/app/apikey), paste it on the first screen and flip the switch.
 
-```bash
-git clone https://github.com/mhammedamazil-hub/Penlight.git
-cd Penlight/rust
-cargo run --release -p penlight-ui
-```
+[Build it yourself](rust/docs/BUILD.md) has the steps for Android, iPhone, Mac packages and WebAssembly. New contributors: start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-The program is then at `rust/target/release/penlight`.
+> [!IMPORTANT]
+> **Status:** Penlight is in early alpha. Expect rough edges, and please [file an issue](https://github.com/mhammedamazil-hub/Penlight/issues/new) when you hit one. Include your device, its system version, what you did and what happened, and leave your API key out of screenshots and logs.
 
-All commands below are for the `rust/` folder.
-
-### WebAssembly
-
-```bash
-rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130 --locked
-web/build.sh
-python3 -m http.server -d web/dist
-```
-
-If `wasm-opt` from [Binaryen](https://github.com/WebAssembly/binaryen) is installed, the result is smaller.
-
-### Android
-
-Needs the Android SDK (platform 35, build tools 35), NDK 27.2.12479018 and a Java JDK.
-
-```bash
-cargo install cargo-apk --version 0.10.0 --locked
-export ANDROID_HOME=/path/to/sdk
-export ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018
-packaging/android.sh                       # target/packages/penlight-…-android.apk
-```
-
-### iPhone, iPad and Mac
-
-Needs a Mac with Xcode 26. Xcode 27 does not work yet: see the note in `packaging/apple.sh`.
-
-```bash
-packaging/apple.sh ios                     # .ipa, to be signed by you
-packaging/apple.sh ios-simulator
-packaging/apple.sh macos                   # Penlight.app
-```
-
-### Tests
-
-```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-```
-
-To try the app without a key, there is a [test bench](rust/docs/TESTING.md#try-it-yourself-without-a-key) that stands in for Gemini.
-
-## What it is made of
+## Documentation
 
 | | |
 |---|---|
-| Language | Rust, edition 2021 |
-| Screen | [egui](https://github.com/emilk/egui), drawn with OpenGL (Metal on iOS, WebGL 2 in browsers) |
-| AI | Gemini Live API over WebSocket, `generateContent` over HTTPS |
-| Sound | [cpal](https://github.com/RustAudio/cpal) and WebRTC's echo canceller in Rust, Web Audio in browsers |
-| Camera | [nokhwa](https://github.com/l1npengtul/nokhwa) on computers, Camera2 on Android, AVFoundation on iOS, `getUserMedia` in browsers |
-| Drawing on moving objects | An own tracker: pyramidal Lucas-Kanade and RANSAC |
+| [How Penlight works](rust/docs/HOW-IT-WORKS.md) | The engine, the tracker, the echo canceller and the tools the model can call |
+| [Build it yourself](rust/docs/BUILD.md) | Every platform, step by step |
+| [Platforms](rust/docs/PLATFORMS.md) | What differs between systems, signing, and Android's warnings |
+| [Gemini notes](rust/docs/GEMINI.md) | Models, limits, and what a shared version needs |
+| [Testing](rust/docs/TESTING.md) | The tests, and how to try the app without a key |
+| [Troubleshooting](rust/docs/TROUBLESHOOTING.md) | When something does not work |
 
-## Repository
+## Security
 
-```
-.github/workflows/     checks for every change, the release build, and the website
-rust/                  the whole application
-  Cargo.toml           the workspace
-  crates/
-    penlight-core      settings, conversation state, marks, geometry
-    penlight-rt        runtime services that differ between native and browser
-    penlight-vision    keeps marks attached to real objects
-    penlight-gemini    the live session, its drawing tools, the second model
-    penlight-audio     microphone, speaker, resampling, voice detection
-    penlight-camera    pictures for the screen, the tracker and the AI
-    penlight-mobile    what phones need: permissions, clipboard, key storage
-    penlight-platform  keychain and settings
-    penlight-app       the engine that joins all of this
-    penlight-ui        the screen, and the program itself
-  web/                 WebAssembly build
-  packaging/           Android, iOS and macOS packages
-  docs/                how it works, platforms, tests, Gemini
-CHANGELOG.md  CONTRIBUTING.md  SECURITY.md
-```
+How the key, the camera and the microphone are handled, and how to report a vulnerability, is in the [security policy](SECURITY.md).
 
-[How Penlight works](rust/docs/HOW-IT-WORKS.md) explains the inside.
+## Downloads
 
-## Troubleshooting
+The [latest release](https://github.com/mhammedamazil-hub/Penlight/releases/latest) has every file listed below. `<ver>` in the names is the version number, and `SHA256SUMS.txt` lists a checksum for every file.
 
-| Problem | What to do |
-|---|---|
-| "Google didn't accept that API key" | Copy the key again from [AI Studio](https://aistudio.google.com/app/apikey), and paste it again in Settings |
-| "You've reached the free limit for now" | The free tier has limits. Yours are at <https://aistudio.google.com/rate-limit> |
-| No picture in the browser | The page has to be on https or localhost, and the camera has to be allowed for it |
-| "The camera is blocked" on a phone | Allow *Camera* and *Microphone* for Penlight in the phone's settings |
-| No camera or microphone on a Mac | *System Settings → Privacy & Security → Camera* and *Microphone* |
-| It does not notice that you interrupt it | Turn the volume down a little. At full volume a small loudspeaker distorts, and your voice cannot be told from its own |
-| It stops in the middle of an answer | Update to 0.0.2 or later. If it still happens, use headphones, and please open an issue with the name of the phone |
-| Marks land beside the thing | Hold the camera still while you ask, and say exactly which thing you mean. *Settings* must name a model for exact places |
-| Android asks to scan the app, or says it might be harmful | See [below](#android-warns-about-the-app) |
-| It ends when muted | Gemini hangs up after two minutes without sound or pictures |
-| The key is not remembered on Linux | Install a keychain such as GNOME Keyring or KWallet |
-| The build does not find ALSA, udev or clang | Install the libraries under [Prerequisites](#prerequisites) |
-| `web/build.sh` asks for another wasm-bindgen | Its version has to match `Cargo.lock`. Install the one it names |
-| More detail about an error | Start the desktop program with `RUST_LOG=debug` |
+### Android
 
-### Android warns about the app
+| Build | File | Needs |
+|---|---|---|
+| Phones and tablets, ARM and x86-64 | `penlight-<ver>-android.apk` | Android 8 or later |
 
-Both warnings are about where the app comes from, not about something found in it.
+Open the file on the phone and allow your browser or file manager to install apps. Uninstall an older version first: each build has its own signature. If Android asks to scan the app, see [Android warns about the app](rust/docs/TROUBLESHOOTING.md#android-warns-about-the-app).
 
-- **"File might be harmful", from Chrome.** Chrome can say this about any `.apk` that does not come from a store. It says it
-  less often if you have been on the page before that day and tap the link there yourself.
-- **"App scan recommended", from Play Protect.** It has never seen this app before. *Scan app* sends it to Google and then
-  installs it.
+### iPhone and iPad
 
-Nothing inside the app can switch these off. What does make them go away is a lasting signing key and a developer
-account that Google has verified: [rust/docs/PLATFORMS.md](rust/docs/PLATFORMS.md#android-and-its-warnings).
+| Build | File | Needs |
+|---|---|---|
+| iPhone and iPad | `penlight-<ver>-ios-unsigned.ipa` | iOS 15 or later |
+| Simulator | `penlight-<ver>-ios-simulator.zip` | A Mac with Xcode |
 
-## License
+Apple allows no unsigned apps, so sign the `.ipa` with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). With a free Apple ID it has to be renewed every seven days.
 
-`rust/Cargo.toml` and the project's own notes declare the code as **MIT**. The original files came without a
-license text and without the name of a copyright holder, so there is no `LICENSE` file yet. Until the owner adds one,
-please ask before you build on this.
+### Windows
 
-The typeface is Atkinson Hyperlegible Next by the Braille Institute, under the
-[SIL Open Font License](rust/crates/penlight-ui/assets/notices/FONT-LICENSE.txt). Photo on the first screen: Alex Khoury, Pexels.
-Footage in the second picture: cottonbro studio, Pexels.
+| Build | File | Needs |
+|---|---|---|
+| x64 (64-bit Intel/AMD) | `penlight-<ver>-windows-x86_64.zip` | Windows 10 or 11 |
+| arm64 (Snapdragon and other ARM PCs) | `penlight-<ver>-windows-aarch64.zip` | Windows 10 or 11 |
 
-The echo canceller is [sonora](https://github.com/dignifiedquire/sonora), a Rust version of the one in WebRTC, under the
-[BSD 3-Clause License](rust/crates/penlight-ui/assets/notices/ECHO-CANCELLER-LICENSE.txt).
+Unpack it and start `penlight.exe`. If SmartScreen stops it, choose *More info*, then *Run anyway*.
+
+### macOS
+
+| Build | File | Needs |
+|---|---|---|
+| Universal (Apple silicon and Intel) | `penlight-<ver>-macos-universal.zip` | macOS 11 or later |
+
+Unpack it and move `Penlight.app` to *Applications*. The first start is blocked: allow it in *System Settings → Privacy & Security → Open Anyway*.
+
+### Linux
+
+| Build | File | Needs |
+|---|---|---|
+| x86_64 | `penlight-<ver>-linux-x86_64.tar.gz` | glibc 2.35 or later (Ubuntu 22.04, Debian 12) |
+| aarch64 (ARM64) | `penlight-<ver>-linux-aarch64.tar.gz` | glibc 2.35 or later |
+
+Unpack it and start `./penlight`.
+
+### Web (WebAssembly)
+
+| Build | File | Needs |
+|---|---|---|
+| Static site | `penlight-<ver>-web-wasm.zip` | Chrome, Edge, Firefox, or Safari 16.4 or later |
+
+Host the folder on any static server with https. On your own computer, `python3 -m http.server` in the folder and <http://localhost:8000> will do.
+
+<br>
+
+---
+
+## License and credits
+
+Penlight is licensed under the [MIT License](LICENSE).
+Copyright (c) 2026 Amazil and the Penlight contributors.
+
+Bundled parts keep their own open licenses. The typeface is Atkinson Hyperlegible Next by the Braille Institute, under the [SIL Open Font License](rust/crates/penlight-ui/assets/notices/FONT-LICENSE.txt). The echo canceller is [sonora](https://github.com/dignifiedquire/sonora), a Rust version of the one in WebRTC, under the [BSD 3-Clause License](rust/crates/penlight-ui/assets/notices/ECHO-CANCELLER-LICENSE.txt).
+
+Photo of the valve: Alex Khoury, Pexels. Engine footage: cottonbro studio, Pexels. The desk, the notebook and the houseplant are generated pictures.
+
+<sub>**Penlight is not an official OpenAI product, and not a Google product.** It is an independent project, not affiliated with, sponsored by or endorsed by OpenAI or Google, and it does not use OpenAI's services. "ChatGPT" is a trademark of OpenAI, and "Gemini" is a trademark of Google. These names are used only to describe what Penlight resembles and what it works with.</sub>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="rust/crates/penlight-ui/assets/logo-on-dark.svg">
+    <img alt="Penlight" src="rust/crates/penlight-ui/assets/logo-on-light.svg" width="120">
+  </picture><br>
+  <sub>Made by <a href="https://github.com/mhammedamazil-hub">Amazil</a> and contributors.</sub>
+</p>
+
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=mhammedamazil-hub/Penlight&type=Date&legend=top-left)](https://www.star-history.com/?repos=mhammedamazil-hub%2FPenlight&type=date&legend=top-left)

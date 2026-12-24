@@ -64,7 +64,7 @@ jobs:
         run: |
           name=penlight-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}
           mkdir -p "target/packages/$name"
-          cp target/release/penlight README.md crates/penlight-ui/assets/icon.svg "target/packages/$name/"
+          cp target/release/penlight README.md ../LICENSE crates/penlight-ui/assets/icon.svg "target/packages/$name/"
           cp crates/penlight-ui/assets/notices/* "target/packages/$name/"
           tar czf "target/packages/$name.tar.gz" -C target/packages "$name"
       - uses: actions/upload-artifact@v7
@@ -98,7 +98,7 @@ jobs:
         run: |
           name=penlight-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}
           mkdir -p "target/packages/$name"
-          cp target/release/penlight.exe README.md crates/penlight-ui/assets/notices/* "target/packages/$name/"
+          cp target/release/penlight.exe README.md ../LICENSE crates/penlight-ui/assets/notices/* "target/packages/$name/"
           cd target/packages && 7z a -bso0 "$name.zip" "$name"
       - uses: actions/upload-artifact@v7
         with:
@@ -196,7 +196,7 @@ jobs:
         run: |
           name=penlight-${{ needs.version.outputs.version }}-web-wasm
           mkdir -p target/packages && cp -r web/dist "target/packages/$name"
-          cp crates/penlight-ui/assets/notices/FONT-LICENSE.txt "target/packages/$name/"
+          cp ../LICENSE crates/penlight-ui/assets/notices/FONT-LICENSE.txt "target/packages/$name/"
           cd target/packages && zip -qr "$name.zip" "$name"
       - uses: actions/upload-artifact@v7
         with:

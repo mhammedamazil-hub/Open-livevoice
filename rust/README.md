@@ -3,7 +3,7 @@
 Point your camera at something and ask about it out loud. Penlight sees it, answers with a voice,
 and can draw on the live picture, right on top of the real object.
 
-![The first screen](docs/first-screen.jpg)
+![The first screen](docs/images/first-screen.jpg)
 
 Everything is written in Rust. The same code runs in a window on Windows, macOS and Linux, as an app on
 Android, iPhone and iPad, and in any modern browser.
@@ -27,7 +27,7 @@ sudo apt install pkg-config clang libclang-dev libasound2-dev libudev-dev libv4l
   libx11-dev libxcursor-dev libxrandr-dev libxi-dev
 ```
 
-For the browser version, see `web/build.sh`. For Android, iPhone, iPad and Mac packages, see `packaging/`.
+[docs/BUILD.md](docs/BUILD.md) has the steps for the browser version and for Android, iPhone, iPad and Mac packages.
 
 ## Using it
 
@@ -50,9 +50,7 @@ Two switches in Settings are off until you turn them on:
   `gemini-4-hydrogen` together with a sharp photo. Its working appears as a note on the screen.
   It uses the same key.
 
-![Marks on a moving picture](docs/live.jpg)
-
-*The picture above comes from the test bench: real handheld footage and a scripted stand-in for Gemini.*
+![A pen on a desk, circled and labelled](docs/images/draw.jpg)
 
 ## Your key
 
@@ -90,14 +88,13 @@ crates/
   penlight-ui        the screen, the logo, the ink
 web/                 browser build
 packaging/           Android, iPhone, iPad and Mac packages
-docs/                how it works, what is tested, what is missing
+docs/                how it works, building, platforms, troubleshooting, pictures
 ```
 
 ## Credits
 
-Typeface: Atkinson Hyperlegible Next, by the Braille Institute (SIL Open Font License, see
-`crates/penlight-ui/assets/notices/`). Photo on the first screen: Alex Khoury, Pexels.
-Footage in the second picture: cottonbro studio, Pexels. The echo canceller is WebRTC's, in the Rust version sonora
-(BSD 3-Clause, same folder).
+Penlight is under the MIT License: see the file `LICENSE`.
 
-Code: MIT.
+Typeface: Atkinson Hyperlegible Next, by the Braille Institute (SIL Open Font License, see
+`crates/penlight-ui/assets/notices/`). Photo on the first screen: Alex Khoury, Pexels. The echo canceller is WebRTC's, in the
+Rust version sonora (BSD 3-Clause, same folder).
