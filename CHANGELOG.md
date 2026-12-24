@@ -3,6 +3,13 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- Penlight has a license file now: it is under the [MIT License](https://github.com/mhammedamazil-hub/Penlight/blob/main/LICENSE). The file is part of the packages from the next release on.
+- A new README. Build steps and troubleshooting moved to `rust/docs/`.
+
 ## [0.0.2] - 2026-12-23
 
 ### Fixed
