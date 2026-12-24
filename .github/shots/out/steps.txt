@@ -1,3 +1,0 @@
-first picture arrived
-app answered: {"toolResponse":{"functionResponses":[{"id":"1","name":"draw_on_picture","response":{"result":"on screen"},"scheduling":"SILENT"}]}}
-second model asked (207 kB), answering [{"box_2d":[227,104,485,298],"found":true,"id":1},{"box_2d":[318,236,900,766],"found":true,"id":2},{"box_2d":[138,768,454,926],"found":true,"id":3}]
